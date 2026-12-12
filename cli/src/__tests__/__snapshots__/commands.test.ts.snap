@@ -11,6 +11,7 @@ exports[`command tree > matches the registered command surface (snapshot) 1`] = 
   "i18n",
   "i18n codemod",
   "i18n codemod i18n",
+  "i18n diff",
   "i18n extract",
   "i18n install-loader",
   "i18n migrate",

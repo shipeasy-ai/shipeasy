@@ -598,3 +598,78 @@ SetI18nLabelResponse:
     - kv_verified
   additionalProperties: false
   description: Result of a one-shot set-and-publish.
+I18nDiffKind:
+  type: string
+  enum:
+    - missing
+    - same_as_source
+    - stale
+  description: Why a source key is reported against the target — `missing` (absent from the target), `same_as_source` (the target value equals the source value) or `stale` (the source changed after the target value was written).
+GetI18nDiffResponse:
+  type: object
+  additionalProperties: false
+  required: [from, to, counts, total, items]
+  properties:
+    from:
+      $ref: "#/I18nDiffProfileRef"
+    to:
+      $ref: "#/I18nDiffProfileRef"
+    counts:
+      type: object
+      additionalProperties: false
+      required: [source, missing, sameAsSource, stale]
+      description: Per-kind totals over the whole diff, whatever the `kind` filter.
+      properties:
+        source:
+          type: integer
+          description: Keys in the source profile.
+        missing:
+          type: integer
+        sameAsSource:
+          type: integer
+        stale:
+          type: integer
+    total:
+      type: integer
+      description: Keys matching the `kind` filter (all kinds when omitted), before pagination.
+    items:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [key, kind, sourceValue, targetValue, sourceUpdatedAt, targetUpdatedAt]
+        properties:
+          key:
+            type: string
+            description: Dotted key path, e.g. `home.cta`.
+          kind:
+            $ref: "#/I18nDiffKind"
+          sourceValue:
+            type: string
+            description: The value in the source profile.
+          targetValue:
+            description: The value in the target profile, or `null` when the key is missing there.
+            anyOf:
+              - type: string
+              - type: "null"
+          sourceUpdatedAt:
+            type: string
+            format: date-time
+            description: When the source value was last written.
+          targetUpdatedAt:
+            description: When the target value was last written, or `null` when the key is missing there.
+            anyOf:
+              - type: string
+                format: date-time
+              - type: "null"
+I18nDiffProfileRef:
+  type: object
+  additionalProperties: false
+  required: [id, name]
+  properties:
+    id:
+      type: string
+      description: Profile id.
+    name:
+      type: string
+      description: Profile name, e.g. `en:prod`.

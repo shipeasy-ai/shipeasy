@@ -460,6 +460,7 @@ describe("generated i18n tools", () => {
       "i18n_profiles_create",
       "i18n_profiles_publish",
       "i18n_keys_list",
+      "i18n_keys_diff",
       "i18n_keys_push",
       "i18n_keys_update",
       "i18n_keys_set",

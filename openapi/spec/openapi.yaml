@@ -737,6 +737,8 @@ paths:
     $ref: ./paths/i18n.yaml#/~1api~1admin~1i18n~1profiles
   /api/admin/i18n/keys:
     $ref: ./paths/i18n.yaml#/~1api~1admin~1i18n~1keys
+  /api/admin/i18n/diff:
+    $ref: ./paths/i18n.yaml#/~1api~1admin~1i18n~1diff
   /api/admin/i18n/keys/{id}:
     $ref: ./paths/i18n.yaml#/~1api~1admin~1i18n~1keys~1{id}
   /api/admin/i18n/drafts:

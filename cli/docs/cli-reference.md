@@ -4576,6 +4576,38 @@ shipeasy i18n push ./locales/en.json --profile en:prod
 shipeasy i18n push ./locales/en.json --profile en:prod --force
 ```
 
+### `shipeasy i18n diff`
+
+List the keys a target profile is not keeping up with, compared with the profile it is translated from: `missing` (absent from the target), `same_as_source` (the target value equals the source value) and `stale` (the source changed after the target value was written). Pick kinds with --missing / --same-as-source / --stale (all three by default). --out writes the reported keys' SOURCE values as a flat JSON map: translate it, then `shipeasy i18n push <file> --profile <to> --force` fills exactly those keys.
+
+```bash
+shipeasy i18n diff [options]
+```
+
+| Option | | Description |
+| --- | --- | --- |
+| `--from <profile>` | required | Source profile name or id (e.g. 'en:prod') |
+| `--to <profile>` | required | Target profile name or id (e.g. 'ru:prod') |
+| `--missing` | optional | Report keys missing from the target |
+| `--same-as-source` | optional | Report keys whose target value equals the source value |
+| `--stale` | optional | Report keys whose source changed after the target was written |
+| `--out <file>` | optional | Write the reported keys as a flat { key: sourceValue } JSON map |
+| `--json` | optional | Output as JSON |
+| `--project <id>` | optional | Project ID override |
+
+Examples:
+
+```bash
+# Everything ru:prod is behind en:prod on
+shipeasy i18n diff --from en:prod --to ru:prod
+
+# Only the keys missing from ru:prod
+shipeasy i18n diff --from en:prod --to ru:prod --missing
+
+# Export untranslated keys to translate, then fill only those
+shipeasy i18n diff --from en:prod --to ru:prod --missing --same-as-source --out ru-todo.json
+```
+
 ### `shipeasy i18n update`
 
 Update the value of a single existing key. `push` only adds new keys; use this to change a value (one key per call).

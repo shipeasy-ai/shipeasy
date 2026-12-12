@@ -6227,6 +6227,40 @@ export const zPushI18nKeysResponse = z.object({
 });
 
 /**
+ * Why a source key is reported against the target — `missing` (absent from the target), `same_as_source` (the target value equals the source value) or `stale` (the source changed after the target value was written).
+ */
+export const zI18nDiffKind = z.enum([
+    'missing',
+    'same_as_source',
+    'stale'
+]);
+
+export const zI18nDiffProfileRef = z.object({
+    id: z.string(),
+    name: z.string()
+});
+
+export const zGetI18nDiffResponse = z.object({
+    from: zI18nDiffProfileRef,
+    to: zI18nDiffProfileRef,
+    counts: z.object({
+        source: z.int(),
+        missing: z.int(),
+        sameAsSource: z.int(),
+        stale: z.int()
+    }),
+    total: z.int(),
+    items: z.array(z.object({
+        key: z.string(),
+        kind: zI18nDiffKind,
+        sourceValue: z.string(),
+        targetValue: z.string().nullable(),
+        sourceUpdatedAt: z.iso.datetime(),
+        targetUpdatedAt: z.iso.datetime().nullable()
+    }))
+});
+
+/**
  * Body for `PUT /api/admin/i18n/keys/{id}`. Updates one existing key's value.
  */
 export const zUpdateI18nKeyRequest = z.object({
@@ -9746,6 +9780,23 @@ export const zUpsertI18nKeysHeaders = z.object({
  * Bulk upsert i18n keys (overwrite)
  */
 export const zUpsertI18nKeysResponse2 = zUpsertI18nKeysResponse;
+
+export const zGetI18nDiffHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+export const zGetI18nDiffQuery = z.object({
+    from: z.string().min(1).max(128),
+    to: z.string().min(1).max(128),
+    kind: zI18nDiffKind.optional(),
+    limit: z.coerce.number().int().gte(1).lte(1000).optional().default(500),
+    offset: z.coerce.number().int().gte(0).optional().default(0)
+});
+
+/**
+ * Diff a target profile against its source
+ */
+export const zGetI18nDiffResponse2 = zGetI18nDiffResponse;
 
 export const zDeleteI18nKeyHeaders = z.object({
     'X-Project-Id': z.string().optional()

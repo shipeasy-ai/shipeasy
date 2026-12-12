@@ -56,6 +56,12 @@ export const GENERATED_TOOLS: Tool[] = [
     annotations: {"title":"I18n Drafts Update","readOnlyHint":false,"destructiveHint":false,"idempotentHint":true},
   },
   {
+    name: "i18n_keys_diff",
+    description: "Diff a target profile against its source. List the source keys a target locale profile (`to`, e.g. `ru:prod`) is not keeping up with — missing, identical to the source, or stale — compared with the profile it is translated from (`from`, e.g. `en:prod`).",
+    inputSchema: {"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":128,"description":"Source profile — its name (e.g. `en:prod`) or id."},"to":{"type":"string","minLength":1,"maxLength":128,"description":"Target profile — its name (e.g. `ru:prod`) or id. Must differ from `from`."},"kind":{"type":"string","enum":["missing","same_as_source","stale"],"description":"Why a source key is reported against the target — `missing` (absent from the target), `same_as_source` (the target value equals the source value) or `stale` (the source changed after the target value was written)."},"limit":{"type":"integer","minimum":1,"maximum":1000,"default":500,"description":"Max keys to return (1–1000). Defaults to 500."},"offset":{"type":"integer","minimum":0,"default":0,"description":"Number of keys to skip before returning `limit` rows (offset pagination)."}},"required":["from","to"]},
+    annotations: {"title":"I18n Keys Diff","readOnlyHint":true},
+  },
+  {
     name: "i18n_keys_list",
     description: "List i18n keys. List keys for a profile, optionally filtered to a name `prefix`.",
     inputSchema: {"type":"object","properties":{"profile_id":{"type":"string","description":"Profile id to list keys for."},"prefix":{"type":"string","description":"Only keys whose name starts with this."},"q":{"type":"string","maxLength":100,"description":"Free-text search — matches keys whose name, value, OR description contains this substring (case-insensitive). Use it to find the key behind a piece of on-screen copy."},"limit":{"type":"integer","minimum":1,"maximum":500,"default":200,"description":"Max keys to return (1–500). Defaults to 200."},"offset":{"type":"integer","minimum":0,"default":0,"description":"Number of keys to skip before returning `limit` rows (offset pagination)."}},"required":[]},
@@ -1195,6 +1201,7 @@ export const GENERATED_MUTATES: Record<string, boolean> = {
   "i18n_drafts_create": true,
   "i18n_drafts_list": false,
   "i18n_drafts_update": true,
+  "i18n_keys_diff": false,
   "i18n_keys_list": false,
   "i18n_keys_push": true,
   "i18n_keys_set": true,
@@ -1395,6 +1402,7 @@ export const GENERATED_DISPATCH: Record<string, (client: Client, args: Record<st
   "i18n_drafts_create": (client, args) => api.createI18nDraft({ client, body: clean({ "name": args["name"], "profile_id": args["profile_id"], "source_profile_id": args["source_profile_id"] }) }).then(unwrap) as Promise<unknown>,
   "i18n_drafts_list": (client, args) => api.listI18nDrafts({ client }).then(unwrap) as Promise<unknown>,
   "i18n_drafts_update": (client, args) => api.updateI18nDraft({ client, path: { "draftId": args["draftId"] as never }, body: clean({ "status": args["status"] }) }).then(unwrap) as Promise<unknown>,
+  "i18n_keys_diff": (client, args) => api.getI18nDiff({ client, query: clean({ "from": args["from"], "to": args["to"], "kind": args["kind"], "limit": args["limit"], "offset": args["offset"] }) }).then(unwrap) as Promise<unknown>,
   "i18n_keys_list": (client, args) => api.listI18nKeys({ client, query: clean({ "profile_id": args["profile_id"], "prefix": args["prefix"], "q": args["q"], "limit": args["limit"], "offset": args["offset"] }) }).then(unwrap) as Promise<unknown>,
   "i18n_keys_push": (client, args) => api.pushI18nKeys({ client, body: clean({ "profile_id": args["profile_id"], "keys": args["keys"], "force": args["force"] }) }).then(unwrap) as Promise<unknown>,
   "i18n_keys_set": (client, args) => api.setI18nLabel({ client, body: clean({ "key": args["key"], "value": args["value"], "profile": args["profile"], "description": args["description"] }) }).then(unwrap) as Promise<unknown>,

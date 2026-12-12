@@ -89,6 +89,72 @@ export function injectIndexHtml(htmlPath: string, tag: string): void {
   console.log(`Injected loader script into ${htmlPath}`);
 }
 
+// ── i18n diff helpers ────────────────────────────────────────────────────────
+
+export type I18nDiffKind = "missing" | "same_as_source" | "stale";
+
+export interface I18nDiffItem {
+  key: string;
+  kind: I18nDiffKind;
+  sourceValue: string;
+  targetValue: string | null;
+  sourceUpdatedAt: string;
+  targetUpdatedAt: string | null;
+}
+
+export interface I18nDiffPage {
+  from: { id: string; name: string };
+  to: { id: string; name: string };
+  counts: { source: number; missing: number; sameAsSource: number; stale: number };
+  total: number;
+  items: I18nDiffItem[];
+}
+
+/** The kinds the --missing / --same-as-source / --stale flags select; none set = all three. */
+export function diffKindsFromFlags(opts: {
+  missing?: boolean;
+  sameAsSource?: boolean;
+  stale?: boolean;
+}): I18nDiffKind[] {
+  const kinds: I18nDiffKind[] = [];
+  if (opts.missing) kinds.push("missing");
+  if (opts.sameAsSource) kinds.push("same_as_source");
+  if (opts.stale) kinds.push("stale");
+  return kinds.length > 0 ? kinds : ["missing", "same_as_source", "stale"];
+}
+
+const DIFF_PAGE = 1000;
+
+/**
+ * Walk every page of `GET /api/admin/i18n/diff`. One selected kind is filtered
+ * server-side; two or three are fetched unfiltered and narrowed here, since the
+ * endpoint takes a single `kind`.
+ */
+export async function fetchI18nDiff(
+  get: (path: string) => Promise<I18nDiffPage>,
+  from: string,
+  to: string,
+  kinds: I18nDiffKind[],
+): Promise<I18nDiffPage> {
+  const items: I18nDiffItem[] = [];
+  let first: I18nDiffPage | undefined;
+  for (let offset = 0; ; offset += DIFF_PAGE) {
+    const qs = new URLSearchParams({ from, to, limit: String(DIFF_PAGE), offset: String(offset) });
+    if (kinds.length === 1) qs.set("kind", kinds[0]!);
+    const page = await get(`/api/admin/i18n/diff?${qs.toString()}`);
+    first ??= page;
+    items.push(...page.items);
+    if (page.items.length < DIFF_PAGE || offset + DIFF_PAGE >= page.total) break;
+  }
+  const selected = items.filter((i) => kinds.includes(i.kind));
+  return { ...first!, total: selected.length, items: selected };
+}
+
+function truncate(s: string, max = 60): string {
+  const flat = s.replace(/\s+/g, " ");
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+}
+
 // ── command ───────────────────────────────────────────────────────────────────
 
 interface CreatedKey {
@@ -114,6 +180,7 @@ export function i18nCommand(parent: Command): Command {
       "- `codemod` / `extract` / `migrate` — rewrite literals to `t('key')` calls and register the keys (extract/migrate run scan → codemod → push → publish in one shot).\n" +
       "- `push <file>` — insert new keys (insert-only; add `--force` to overwrite existing values).\n" +
       "- `update <key> <value>` — overwrite a single key's value.\n" +
+      "- `diff --from <profile> --to <profile>` — list keys a translation is missing, left untranslated, or let go stale.\n" +
       "- `publish` — publish a profile to the CDN (rebuilds the KV manifest, purges cache).\n" +
       "- `validate` — check every `t('key')` in code still exists on the server.\n\n" +
       "**Profiles & loader.**\n" +
@@ -428,6 +495,93 @@ export function i18nCommand(parent: Command): Command {
   withExamples(push, [
     { note: "Add new keys from a flat JSON map", run: "shipeasy i18n push ./locales/en.json --profile en:prod" },
     { note: "Re-push the file over existing keys (overwrites values)", run: "shipeasy i18n push ./locales/en.json --profile en:prod --force" },
+  ]);
+
+  // ── i18n diff ──────────────────────────────────────────────────────────────
+  const diff = i18n
+    .command("diff")
+    .description(
+      "List the keys a target profile is not keeping up with, compared with the " +
+        "profile it is translated from: `missing` (absent from the target), " +
+        "`same_as_source` (the target value equals the source value) and `stale` " +
+        "(the source changed after the target value was written). Pick kinds with " +
+        "--missing / --same-as-source / --stale (all three by default). --out writes " +
+        "the reported keys' SOURCE values as a flat JSON map: translate it, then " +
+        "`shipeasy i18n push <file> --profile <to> --force` fills exactly those keys.",
+    )
+    .requiredOption("--from <profile>", "Source profile name or id (e.g. 'en:prod')")
+    .requiredOption("--to <profile>", "Target profile name or id (e.g. 'ru:prod')")
+    .option("--missing", "Report keys missing from the target")
+    .option("--same-as-source", "Report keys whose target value equals the source value")
+    .option("--stale", "Report keys whose source changed after the target was written")
+    .option("--out <file>", "Write the reported keys as a flat { key: sourceValue } JSON map")
+    .option("--json", "Output as JSON")
+    .option("--project <id>", "Project ID override")
+    .action(
+      async (opts: {
+        from: string;
+        to: string;
+        missing?: boolean;
+        sameAsSource?: boolean;
+        stale?: boolean;
+        out?: string;
+        json?: boolean;
+        project?: string;
+      }) => {
+        try {
+          const kinds = diffKindsFromFlags(opts);
+          const client = getApiClient(opts.project, { requireBinding: true });
+          const result = await fetchI18nDiff(
+            (path) => client.request<I18nDiffPage>("GET", path),
+            opts.from,
+            opts.to,
+            kinds,
+          );
+
+          if (opts.out) {
+            const map = Object.fromEntries(result.items.map((i) => [i.key, i.sourceValue]));
+            writeFileSync(resolve(opts.out), JSON.stringify(map, null, 2) + "\n", "utf8");
+          }
+          if (opts.json) return printJson(result);
+
+          const { counts } = result;
+          console.log(
+            `${result.from.name} → ${result.to.name}: ${counts.source} source keys — ` +
+              `${counts.missing} missing, ${counts.sameAsSource} same as source, ${counts.stale} stale`,
+          );
+          if (result.items.length === 0) {
+            console.log("Nothing to report.");
+          } else {
+            printTable(
+              ["KIND", "KEY", "SOURCE", "TARGET"],
+              result.items.map((i) => [
+                i.kind,
+                i.key,
+                truncate(i.sourceValue),
+                i.targetValue === null ? "—" : truncate(i.targetValue),
+              ]),
+            );
+          }
+          if (opts.out) {
+            console.log(
+              `\nWrote ${result.items.length} key${result.items.length === 1 ? "" : "s"} to ${opts.out}. ` +
+                `Translate the values, then: shipeasy i18n push ${opts.out} --profile ${result.to.name} --force`,
+            );
+          }
+        } catch (e) {
+          printApiError(e);
+          process.exit(1);
+        }
+      },
+    );
+
+  withExamples(diff, [
+    { note: "Everything ru:prod is behind en:prod on", run: "shipeasy i18n diff --from en:prod --to ru:prod" },
+    { note: "Only the keys missing from ru:prod", run: "shipeasy i18n diff --from en:prod --to ru:prod --missing" },
+    {
+      note: "Export untranslated keys to translate, then fill only those",
+      run: "shipeasy i18n diff --from en:prod --to ru:prod --missing --same-as-source --out ru-todo.json",
+    },
   ]);
 
   // ── i18n update ──────────────────────────────────────────────────────────────

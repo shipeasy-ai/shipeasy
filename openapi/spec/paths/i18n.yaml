@@ -282,6 +282,109 @@
       - FORBIDDEN
       - NOT_FOUND
       - VALIDATION
+/api/admin/i18n/diff:
+  get:
+    operationId: getI18nDiff
+    summary: Diff a target profile against its source
+    description: |-
+      List the source keys a target locale profile (`to`, e.g. `ru:prod`) is not keeping up with — missing, identical to the source, or stale — compared with the profile it is translated from (`from`, e.g. `en:prod`).
+
+      Each key lands in at most one `kind`:
+
+      - `missing` — the key exists in `from` but not in `to`.
+      - `same_as_source` — the target value is identical to the source value (usually copied, never translated).
+      - `stale` — the source value was written after the target value, so the translation may describe old copy.
+
+      Keys only the target has are not reported. `counts` always covers every kind; `items`/`total` follow the `kind` filter and paginate with `limit`/`offset` in key order.
+
+      **Use case:** Check that a second language is complete in one call, then translate only the keys it reports.
+    tags:
+      - Keys
+    parameters:
+      - $ref: ../components/parameters.yaml#/ProjectId
+      - name: from
+        in: query
+        required: true
+        description: Source profile — its name (e.g. `en:prod`) or id.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: to
+        in: query
+        required: true
+        description: Target profile — its name (e.g. `ru:prod`) or id. Must differ from `from`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: kind
+        in: query
+        required: false
+        description: Only report keys of this kind. Omit for all three.
+        schema:
+          $ref: ../components/schemas/i18n.yaml#/I18nDiffKind
+      - name: limit
+        in: query
+        required: false
+        description: Max keys to return (1–1000). Defaults to 500.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 500
+      - name: offset
+        in: query
+        required: false
+        description: Number of keys to skip before returning `limit` rows (offset pagination).
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+    responses:
+      "200":
+        description: Diff a target profile against its source
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/i18n.yaml#/GetI18nDiffResponse
+            example:
+              from: { id: i18n_01j7w8a1b2c3, name: en:prod }
+              to: { id: i18n_01j7w8a1b2c4, name: ru:prod }
+              counts: { source: 3, missing: 1, sameAsSource: 1, stale: 0 }
+              total: 2
+              items:
+                - key: checkout.cta
+                  kind: missing
+                  sourceValue: Buy now
+                  targetValue: null
+                  sourceUpdatedAt: 2026-04-12T10:14:08.000Z
+                  targetUpdatedAt: null
+                - key: nav.ok
+                  kind: same_as_source
+                  sourceValue: OK
+                  targetValue: OK
+                  sourceUpdatedAt: 2026-04-12T10:14:08.000Z
+                  targetUpdatedAt: 2026-04-13T09:00:00.000Z
+      "400":
+        $ref: ../components/responses.yaml#/BadRequest
+      "401":
+        $ref: ../components/responses.yaml#/Unauthorized
+      "403":
+        $ref: ../components/responses.yaml#/Forbidden
+      "404":
+        $ref: ../components/responses.yaml#/NotFound
+      "409":
+        $ref: ../components/responses.yaml#/Conflict
+      "422":
+        $ref: ../components/responses.yaml#/UnprocessableEntity
+    x-error-codes:
+      - BAD_REQUEST
+      - UNAUTHORIZED
+      - FORBIDDEN
+      - NOT_FOUND
+    x-cli:
+      name: diff
 /api/admin/i18n/keys/{id}:
   put:
     operationId: updateI18nKey
