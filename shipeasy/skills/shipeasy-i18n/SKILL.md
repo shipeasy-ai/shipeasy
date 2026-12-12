@@ -88,7 +88,9 @@ The i18n surface splits in two:
   (`aria-controls`, `aria-describedby`, `aria-labelledby`, `id`, `for`,
   `name`, `role`, `href`) — details: <references/wrapping.md>.
 - Machine translation runs in this agent — source values are translated
-  locally and never sent to Shipeasy for translating —
-  <references/translate.md>.
+  locally and never sent to Shipeasy for translating. Translate per namespace
+  with each key's description and neighbouring keys as context, apply the
+  repo's `shipeasy-glossary.json` terms and house style, and check glossary
+  consistency and fit before pushing — <references/translate.md>.
 - No deletion anywhere on this surface — removing keys/profiles is a
   dashboard action.
