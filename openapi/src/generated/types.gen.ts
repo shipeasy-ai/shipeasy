@@ -11065,6 +11065,66 @@ export type PushI18nKeysResponse = {
 };
 
 /**
+ * Why a source key is reported against the target — `missing` (absent from the target), `same_as_source` (the target value equals the source value) or `stale` (the source changed after the target value was written).
+ */
+export type I18nDiffKind = 'missing' | 'same_as_source' | 'stale';
+
+export type I18nDiffProfileRef = {
+    /**
+     * Profile id.
+     */
+    id: string;
+    /**
+     * Profile name, e.g. `en:prod`.
+     */
+    name: string;
+};
+
+export type GetI18nDiffResponse = {
+    from: I18nDiffProfileRef;
+    to: I18nDiffProfileRef;
+    /**
+     * Per-kind totals over the whole diff, whatever the `kind` filter.
+     */
+    counts: {
+        /**
+         * Keys in the source profile.
+         */
+        source: number;
+        missing: number;
+        sameAsSource: number;
+        stale: number;
+    };
+    /**
+     * Keys matching the `kind` filter (all kinds when omitted), before pagination.
+     */
+    total: number;
+    items: Array<{
+        /**
+         * Dotted key path, e.g. `home.cta`.
+         */
+        key: string;
+        kind: I18nDiffKind;
+        /**
+         * The value in the source profile.
+         */
+        sourceValue: string;
+        /**
+         * The value in the target profile, or `null` when the key is missing there.
+         */
+        targetValue: string | null;
+        /**
+         * When the source value was last written.
+         */
+        sourceUpdatedAt: string;
+        /**
+         * When the target value was last written, or `null` when the key is missing there.
+         */
+        targetUpdatedAt: string | null;
+    }>;
+};
+
+/**
  * Body for `PUT /api/admin/i18n/keys/{id}`. Updates one existing key's value.
  */
 export type UpdateI18nKeyRequest = {
@@ -23113,6 +23173,78 @@ export type UpsertI18nKeysResponses = {
 };
 
 export type UpsertI18nKeysResponse2 = UpsertI18nKeysResponses[keyof UpsertI18nKeysResponses];
+
+export type GetI18nDiffData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * Source profile — its name (e.g. `en:prod`) or id.
+         */
+        from: string;
+        /**
+         * Target profile — its name (e.g. `ru:prod`) or id. Must differ from `from`.
+         */
+        to: string;
+        /**
+         * Only report keys of this kind. Omit for all three.
+         */
+        kind?: I18nDiffKind;
+        /**
+         * Max keys to return (1–1000). Defaults to 500.
+         */
+        limit?: number;
+        /**
+         * Number of keys to skip before returning `limit` rows (offset pagination).
+         */
+        offset?: number;
+    };
+    url: '/api/admin/i18n/diff';
+};
+
+export type GetI18nDiffErrors = {
+    /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The mutation conflicts with current state.
+     */
+    409: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
+};
+
+export type GetI18nDiffError = GetI18nDiffErrors[keyof GetI18nDiffErrors];
+
+export type GetI18nDiffResponses = {
+    /**
+     * Diff a target profile against its source
+     */
+    200: GetI18nDiffResponse;
+};
+
+export type GetI18nDiffResponse2 = GetI18nDiffResponses[keyof GetI18nDiffResponses];
 
 export type DeleteI18nKeyData = {
     body?: never;

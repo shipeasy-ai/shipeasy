@@ -5384,6 +5384,20 @@ _Parameters_
 
 Translation keys — the insert-only push, single-key overwrite, and key listing.
 
+#### `i18n_keys_diff`
+
+Diff a target profile against its source. List the source keys a target locale profile (`to`, e.g. `ru:prod`) is not keeping up with — missing, identical to the source, or stale — compared with the profile it is translated from (`from`, e.g. `en:prod`).
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `from` | required | `string` | Source profile — its name (e.g. `en:prod`) or id. _(length 1–128)_ |
+| `to` | required | `string` | Target profile — its name (e.g. `ru:prod`) or id. Must differ from `from`. _(length 1–128)_ |
+| `kind` | optional | `"missing" \| "same_as_source" \| "stale"` | Why a source key is reported against the target — `missing` (absent from the target), `same_as_source` (the target value equals the source value) or `stale` (the source changed after the target value was written). |
+| `limit` | optional | `integer` | Max keys to return (1–1000). Defaults to 500. _(default `500`; 1–1000)_ |
+| `offset` | optional | `integer` | Number of keys to skip before returning `limit` rows (offset pagination). _(default `0`; ≥ 0)_ |
+
 #### `i18n_keys_list`
 
 List i18n keys. List keys for a profile, optionally filtered to a name `prefix`.
