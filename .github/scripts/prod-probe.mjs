@@ -2937,8 +2937,27 @@ async function probeExperimentHoldoutGate() {
   let violations = 0;
   let held = 0;
   let assigned = 0;
+  // The visibility wait above returns on the FIRST read that carries the
+  // experiment, but the restart (freshStart) is still propagating KV → CDN, so
+  // later reads can land on a stale experiments blob that lacks it. That reads
+  // as "not held AND not enrolled" — a propagation artifact, not a holdout
+  // regression (run 47538628170, shipeasy #737; same probe commit green the day
+  // before). Re-read such a unit a few times before counting it; a unit that is
+  // held AND enrolled is never stale-blob shaped, so it counts at once. A global
+  // budget keeps a real "never enrolls" regression from stalling the run.
+  let staleRereads = 0;
+  const STALE_BUDGET = 60;
   for (let i = 0; i < N; i++) {
-    const r = await evaluate({ anonymous_id: `ho:${i}` });
+    let r = await evaluate({ anonymous_id: `ho:${i}` });
+    for (
+      let a = 0;
+      a < 3 && staleRereads < STALE_BUDGET && r.flags?.[FLAG] !== true && !r.experiments?.[EXP];
+      a++
+    ) {
+      staleRereads++;
+      await sleep(3000);
+      r = await evaluate({ anonymous_id: `ho:${i}` });
+    }
     const isHeld = r.flags?.[FLAG] === true;
     const enrolled = !!r.experiments?.[EXP];
     if (isHeld) held++;
@@ -2948,6 +2967,9 @@ async function probeExperimentHoldoutGate() {
       violations++;
       if (violations <= 3) annotate(`holdout: unit ${i} heldFlag=${isHeld} enrolled=${enrolled} — the holdout gate is not excluding held units`);
     }
+  }
+  if (staleRereads > 0) {
+    console.log(`  holdout: ${staleRereads} re-read(s) of units that came back neither held nor enrolled (edge still propagating the restart)`);
   }
   const frac = held / N;
   const band = Math.max(0.08, 4 * Math.sqrt((0.5 * 0.5) / N));
