@@ -20,6 +20,13 @@ fits which job and the call shapes the workflow uses.
 - Publish a profile → `i18n_profiles_publish { profileId }`
   (or `shipeasy i18n publish`).
 - List staged translation drafts → `i18n_drafts_list`.
+- Flag pushed values as unreviewed machine translations → the push with
+  `needs_review: true` (or `shipeasy i18n push <file> --needs-review`); find
+  them with `i18n_keys_list { profile_id, needs_review: true }`. Any edit that
+  does not pass `needsReview: true` clears the flag.
+- Read / change the translation glossary and house style →
+  `i18n_glossary_list { profile }`, `i18n_glossary_set { profile?, terms?, style? }`,
+  `i18n_glossary_archive { id }` (or `shipeasy i18n glossary list|set|archive`).
 
 ## One-shot "change a string and ship it"
 

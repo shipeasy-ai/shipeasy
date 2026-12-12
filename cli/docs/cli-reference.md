@@ -4563,6 +4563,7 @@ shipeasy i18n push [options] <file>
 | --- | --- | --- |
 | `--profile <name>` | required | Profile name (e.g. 'default') |
 | `--force` | optional | Overwrite keys that already exist with the values in the file, instead of skipping them |
+| `--needs-review` | optional | Flag every key this push writes as needing review (machine translations), so a reviewer can find them in the dashboard |
 | `--json` | optional | Output as JSON |
 | `--project <id>` | optional | Project ID override |
 
@@ -4574,6 +4575,9 @@ shipeasy i18n push ./locales/en.json --profile en:prod
 
 # Re-push the file over existing keys (overwrites values)
 shipeasy i18n push ./locales/en.json --profile en:prod --force
+
+# Push machine translations flagged for review
+shipeasy i18n push ./ru.json --profile ru:prod --needs-review
 ```
 
 ### `shipeasy i18n diff`
@@ -4743,6 +4747,95 @@ shipeasy i18n profiles create en:prod
 
 # Add a French one beside it
 shipeasy i18n profiles create fr:prod
+```
+
+### `shipeasy i18n glossary`
+
+The translation glossary — fixed term translations, do-not-translate entries and house style rules every translate run applies
+
+```bash
+shipeasy i18n glossary [options] [command]
+```
+
+#### `shipeasy i18n glossary list`
+
+List glossary terms. With --profile, the glossary that profile translates with (its own terms over the project-wide ones) and its house style
+
+```bash
+shipeasy i18n glossary list [options]
+```
+
+| Option | | Description |
+| --- | --- | --- |
+| `--profile <name>` | optional | Target profile name or id (e.g. 'ru:prod'). Omit to list every scope |
+| `--q <text>` | optional | Only terms whose term or translation contains this text |
+| `--json` | optional | Output as JSON |
+| `--project <id>` | optional | Project ID override |
+
+Examples:
+
+```bash
+# The glossary a Russian translate run uses
+shipeasy i18n glossary list --profile ru:prod
+
+# Every term in every scope
+shipeasy i18n glossary list --json
+```
+
+#### `shipeasy i18n glossary set`
+
+Add or overwrite glossary terms (matched case-insensitively) and replace house style rules, project-wide or for one --profile
+
+```bash
+shipeasy i18n glossary set [options]
+```
+
+| Option | | Description |
+| --- | --- | --- |
+| `--profile <name>` | optional | Target profile name or id. Omit for project-wide terms and style |
+| `--term <term>` | optional | Source-language term to add or overwrite |
+| `--translation <text>` | optional | The translation every key must use for --term |
+| `--do-not-translate` | optional | Keep --term exactly as written in every locale |
+| `--note <text>` | optional | What --term means in this product, for the translator |
+| `--style <rule...>` | optional | Replace the scope's house style rules (e.g. --style 'No trailing period' 'No em dash') |
+| `--file <path>` | optional | JSON body to send instead: { "terms": [{ "term", "translation", "doNotTranslate", "note" }], "style": [...] } |
+| `--json` | optional | Output as JSON |
+| `--project <id>` | optional | Project ID override |
+
+Examples:
+
+```bash
+# Fix how a domain word is translated into Russian
+shipeasy i18n glossary set --profile ru:prod --term provider --translation врач --note 'a clinician'
+
+# A brand name every locale keeps
+shipeasy i18n glossary set --term Shipeasy --do-not-translate
+
+# Project-wide house style
+shipeasy i18n glossary set --style 'No trailing period' 'No em dash'
+```
+
+#### `shipeasy i18n glossary archive`
+
+Remove one glossary term. Translations already written are not changed
+
+```bash
+shipeasy i18n glossary archive [options] <id>
+```
+
+| Argument | | Description |
+| --- | --- | --- |
+| `id` | required | — |
+
+| Option | | Description |
+| --- | --- | --- |
+| `--json` | optional | Output as JSON |
+| `--project <id>` | optional | Project ID override |
+
+Examples:
+
+```bash
+shipeasy i18n glossary archive gls_01j7w8a1b2c3
 ```
 
 ### `shipeasy i18n codemod`

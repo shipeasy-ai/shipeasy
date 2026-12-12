@@ -35,6 +35,36 @@ function readClientKeyFromEnv(cwd: string): string | undefined {
   return undefined;
 }
 
+// The `i18n glossary set` request body: a `--file` body (if any) with the
+// single `--term` from the flags appended to its terms, and `--style` /
+// `--profile` overriding the file's.
+export function buildGlossaryBody(
+  opts: {
+    profile?: string;
+    term?: string;
+    translation?: string;
+    doNotTranslate?: boolean;
+    note?: string;
+    style?: string[];
+  },
+  fileBody: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const body: Record<string, unknown> = { ...fileBody };
+  if (opts.term) {
+    const terms = Array.isArray(body.terms) ? [...(body.terms as unknown[])] : [];
+    terms.push({
+      term: opts.term,
+      ...(opts.translation !== undefined ? { translation: opts.translation } : {}),
+      ...(opts.doNotTranslate ? { doNotTranslate: true } : {}),
+      ...(opts.note !== undefined ? { note: opts.note } : {}),
+    });
+    body.terms = terms;
+  }
+  if (opts.style) body.style = opts.style;
+  if (opts.profile) body.profile = opts.profile;
+  return body;
+}
+
 // ── framework detection ───────────────────────────────────────────────────────
 
 type Framework = "nextjs-app" | "nextjs-pages" | "react-vite" | "unknown";
@@ -396,12 +426,22 @@ export function i18nCommand(parent: Command): Command {
       "--force",
       "Overwrite keys that already exist with the values in the file, instead of skipping them",
     )
+    .option(
+      "--needs-review",
+      "Flag every key this push writes as needing review (machine translations), so a reviewer can find them in the dashboard",
+    )
     .option("--json", "Output as JSON")
     .option("--project <id>", "Project ID override")
     .action(
       async (
         file: string,
-        opts: { profile: string; force?: boolean; json?: boolean; project?: string },
+        opts: {
+          profile: string;
+          force?: boolean;
+          needsReview?: boolean;
+          json?: boolean;
+          project?: string;
+        },
       ) => {
         try {
           const filePath = resolve(file);
@@ -467,6 +507,7 @@ export function i18nCommand(parent: Command): Command {
                 profile_id: profile.id,
                 keys: batch,
                 force: opts.force ?? false,
+                ...(opts.needsReview ? { needs_review: true } : {}),
               });
               if (result.added) added.push(...result.added);
               if (result.skipped) skipped.push(...result.skipped);
@@ -519,6 +560,7 @@ export function i18nCommand(parent: Command): Command {
   withExamples(push, [
     { note: "Add new keys from a flat JSON map", run: "shipeasy i18n push ./locales/en.json --profile en:prod" },
     { note: "Re-push the file over existing keys (overwrites values)", run: "shipeasy i18n push ./locales/en.json --profile en:prod --force" },
+    { note: "Push machine translations flagged for review", run: "shipeasy i18n push ./ru.json --profile ru:prod --needs-review" },
   ]);
 
   // ── i18n diff ──────────────────────────────────────────────────────────────
@@ -949,6 +991,170 @@ export function i18nCommand(parent: Command): Command {
     { note: "Create the English production profile", run: "shipeasy i18n profiles create en:prod" },
     { note: "Add a French one beside it", run: "shipeasy i18n profiles create fr:prod" },
   ]);
+
+  // ── i18n glossary {list,set,archive} ───────────────────────────────────────
+  // The stored translation glossary: terms with a fixed translation, do-not-
+  // translate entries and house style rules, project-wide or per profile. Hand-
+  // written (like the rest of `i18n`) so `set` can take a single term from flags
+  // or a whole body from a file.
+  const glossary = i18n
+    .command("glossary")
+    .description(
+      "The translation glossary — fixed term translations, do-not-translate entries and house style rules every translate run applies",
+    );
+
+  type GlossaryTerm = {
+    id: string;
+    term: string;
+    translation: string | null;
+    doNotTranslate: boolean;
+    note: string | null;
+    profileName: string | null;
+  };
+
+  const glossaryList = glossary
+    .command("list")
+    .description(
+      "List glossary terms. With --profile, the glossary that profile translates with (its own terms over the project-wide ones) and its house style",
+    )
+    .option("--profile <name>", "Target profile name or id (e.g. 'ru:prod'). Omit to list every scope")
+    .option("--q <text>", "Only terms whose term or translation contains this text")
+    .option("--json", "Output as JSON")
+    .option("--project <id>", "Project ID override")
+    .action(async (opts: { profile?: string; q?: string; json?: boolean; project?: string }) => {
+      try {
+        const client = getApiClient(opts.project);
+        const qs = new URLSearchParams();
+        if (opts.profile) qs.set("profile", opts.profile);
+        if (opts.q) qs.set("q", opts.q);
+        const res = await client.request<{ terms: GlossaryTerm[]; style: string[] }>(
+          "GET",
+          `/api/admin/i18n/glossary${qs.size ? `?${qs}` : ""}`,
+        );
+        if (opts.json) return printJson(res);
+        if (res.terms.length === 0) {
+          console.log("No glossary terms. Add one with: shipeasy i18n glossary set --term <term> --translation <text> --profile <name>");
+        } else {
+          printTable(
+            ["Term", "Translation", "Scope", "Note", "ID"],
+            res.terms.map((t) => [
+              t.term,
+              t.doNotTranslate ? "(do not translate)" : (t.translation ?? "—"),
+              t.profileName ?? "project",
+              t.note ?? "",
+              t.id,
+            ]),
+          );
+        }
+        if (res.style.length > 0) {
+          console.log("\nHouse style:");
+          for (const rule of res.style) console.log(`  - ${rule}`);
+        }
+      } catch (e) {
+        printApiError(e);
+        process.exit(1);
+      }
+    });
+
+  withExamples(glossaryList, [
+    { note: "The glossary a Russian translate run uses", run: "shipeasy i18n glossary list --profile ru:prod" },
+    { note: "Every term in every scope", run: "shipeasy i18n glossary list --json" },
+  ]);
+
+  const glossarySet = glossary
+    .command("set")
+    .description(
+      "Add or overwrite glossary terms (matched case-insensitively) and replace house style rules, project-wide or for one --profile",
+    )
+    .option("--profile <name>", "Target profile name or id. Omit for project-wide terms and style")
+    .option("--term <term>", "Source-language term to add or overwrite")
+    .option("--translation <text>", "The translation every key must use for --term")
+    .option("--do-not-translate", "Keep --term exactly as written in every locale")
+    .option("--note <text>", "What --term means in this product, for the translator")
+    .option(
+      "--style <rule...>",
+      "Replace the scope's house style rules (e.g. --style 'No trailing period' 'No em dash')",
+    )
+    .option(
+      "--file <path>",
+      'JSON body to send instead: { "terms": [{ "term", "translation", "doNotTranslate", "note" }], "style": [...] }',
+    )
+    .option("--json", "Output as JSON")
+    .option("--project <id>", "Project ID override")
+    .action(
+      async (opts: {
+        profile?: string;
+        term?: string;
+        translation?: string;
+        doNotTranslate?: boolean;
+        note?: string;
+        style?: string[];
+        file?: string;
+        json?: boolean;
+        project?: string;
+      }) => {
+        try {
+          let body: Record<string, unknown> = {};
+          if (opts.file) {
+            const filePath = resolve(opts.file);
+            if (!existsSync(filePath)) {
+              console.error(`File not found: ${filePath}`);
+              process.exit(1);
+            }
+            body = JSON.parse(readFileSync(filePath, "utf8")) as Record<string, unknown>;
+          }
+          body = buildGlossaryBody(opts, body);
+          if (body.terms === undefined && body.style === undefined) {
+            console.error("Nothing to set: pass --term, --style or --file.");
+            process.exit(1);
+          }
+          const client = getApiClient(opts.project, { requireBinding: true });
+          const res = await client.request<{
+            added: string[];
+            updated: string[];
+            style: string[] | null;
+          }>("PUT", "/api/admin/i18n/glossary", body);
+          if (opts.json) return printJson(res);
+          for (const t of res.added) console.log(`  + ${t}`);
+          for (const t of res.updated) console.log(`  ~ ${t}`);
+          if (res.style) console.log(`House style: ${res.style.length} rule(s)`);
+        } catch (e) {
+          printApiError(e);
+          process.exit(1);
+        }
+      },
+    );
+
+  withExamples(glossarySet, [
+    {
+      note: "Fix how a domain word is translated into Russian",
+      run: "shipeasy i18n glossary set --profile ru:prod --term provider --translation врач --note 'a clinician'",
+    },
+    { note: "A brand name every locale keeps", run: "shipeasy i18n glossary set --term Shipeasy --do-not-translate" },
+    { note: "Project-wide house style", run: "shipeasy i18n glossary set --style 'No trailing period' 'No em dash'" },
+  ]);
+
+  const glossaryArchive = glossary
+    .command("archive <id>")
+    .description("Remove one glossary term. Translations already written are not changed")
+    .option("--json", "Output as JSON")
+    .option("--project <id>", "Project ID override")
+    .action(async (id: string, opts: { json?: boolean; project?: string }) => {
+      try {
+        const client = getApiClient(opts.project, { requireBinding: true });
+        const res = await client.request<{ ok: boolean }>(
+          "DELETE",
+          `/api/admin/i18n/glossary/${encodeURIComponent(id)}`,
+        );
+        if (opts.json) return printJson(res);
+        console.log(`Removed glossary term ${id}`);
+      } catch (e) {
+        printApiError(e);
+        process.exit(1);
+      }
+    });
+
+  withExamples(glossaryArchive, [{ run: "shipeasy i18n glossary archive gls_01j7w8a1b2c3" }]);
 
   return i18n;
 }

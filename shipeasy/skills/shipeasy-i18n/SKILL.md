@@ -94,7 +94,9 @@ The i18n surface splits in two:
 - Machine translation runs in this agent — source values are translated
   locally and never sent to Shipeasy for translating. Translate per namespace
   with each key's description and neighbouring keys as context, apply the
-  repo's `shipeasy-glossary.json` terms and house style, and check glossary
-  consistency and fit before pushing — <references/translate.md>.
+  stored glossary's terms and house style (`i18n_glossary_list`), check
+  glossary consistency and fit before pushing, and push with `needs_review`
+  so reviewers can find the machine translations —
+  <references/translate.md>.
 - No deletion anywhere on this surface — removing keys/profiles is a
   dashboard action.

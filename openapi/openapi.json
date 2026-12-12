@@ -226,6 +226,11 @@
       "description": "Machine-translation drafts awaiting review before publish."
     },
     {
+      "name": "Glossary",
+      "parent": "i18n",
+      "description": "The translation glossary — terms with their fixed translation, do-not-translate entries, and per-profile house style rules that every translate run applies."
+    },
+    {
       "name": "Errors",
       "description": "Tracked production errors: the deduplicated, fingerprinted error stream the\nSDK + framework error sinks feed. Read-only list/get plus a status update\n(`open`/`resolved`/`ignored`), an auto-file-to-GitHub-issue action, and a\ntime-series rollup. Errors are ingestion-only — there is no create route."
     },
@@ -17580,6 +17585,15 @@
             }
           },
           {
+            "name": "needs_review",
+            "in": "query",
+            "required": false,
+            "description": "`true` lists only keys still flagged for review (machine translations nobody has checked yet); `false` only keys that are not. Omit for both.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -17946,6 +17960,273 @@
         ],
         "x-cli": {
           "name": "diff"
+        }
+      }
+    },
+    "/api/admin/i18n/glossary": {
+      "get": {
+        "operationId": "listI18nGlossary",
+        "summary": "List the translation glossary",
+        "description": "List glossary terms: a source term with the fixed translation every translate run must use, or a do-not-translate entry (brand and product names, codes) that stays as written.\n\nTerms are project-wide (`profileId: null`) or belong to one target profile. With `profile`, the response is the glossary that profile translates with — its own terms plus the project-wide ones, a profile term replacing a project-wide term of the same name — and `style` holds the project-wide house style rules followed by that profile's own. Without `profile`, every term in every scope is listed and `style` holds the project-wide rules.\n\n**Use case:** Load the glossary before machine-translating a profile, so terms come out the same in every key.",
+        "tags": [
+          "Glossary"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "description": "Target profile — its name (e.g. `ru:prod`) or id. Omit to list every scope.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Only terms whose source term or translation contains this text (case-insensitive).",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the translation glossary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListI18nGlossaryResponse"
+                },
+                "example": {
+                  "terms": [
+                    {
+                      "id": "gls_01j7w8a1b2c3",
+                      "term": "provider",
+                      "translation": "врач",
+                      "doNotTranslate": false,
+                      "note": "A clinician, never a supplier",
+                      "profileId": "i18n_01j7w8a1b2c4",
+                      "profileName": "ru:prod",
+                      "updatedAt": "2026-04-12T10:14:08.000Z",
+                      "updatedBy": "dev@example.com"
+                    },
+                    {
+                      "id": "gls_01j7w8a1b2c5",
+                      "term": "Shipeasy",
+                      "translation": null,
+                      "doNotTranslate": true,
+                      "note": null,
+                      "profileId": null,
+                      "profileName": null,
+                      "updatedAt": "2026-04-12T10:14:08.000Z",
+                      "updatedBy": "dev@example.com"
+                    }
+                  ],
+                  "style": [
+                    "No trailing period",
+                    "No em dash"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        },
+        "x-error-codes": [
+          "BAD_REQUEST",
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "NOT_FOUND"
+        ],
+        "x-cli": {
+          "name": "list"
+        }
+      },
+      "put": {
+        "operationId": "setI18nGlossary",
+        "summary": "Add or change glossary terms and house style",
+        "description": "Upsert glossary terms into one scope — project-wide when `profile` is omitted, else that target profile — and optionally replace that scope's house style rules.\n\nA term is matched case-insensitively within its scope: an existing term is overwritten with the submitted translation, do-not-translate flag and note, a new one is added. Terms not in the body are left alone. `style` replaces the scope's whole rule list (`[]` clears it).\n\n**Use case:** Fix how a domain word is translated (`provider` → `врач`) or import a glossary file once, so every later translate run and every reviewer in the dashboard uses the same terms.",
+        "tags": [
+          "Glossary"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetI18nGlossaryRequest"
+              },
+              "example": {
+                "profile": "ru:prod",
+                "terms": [
+                  {
+                    "term": "provider",
+                    "translation": "врач",
+                    "note": "A clinician, never a supplier"
+                  },
+                  {
+                    "term": "Shipeasy",
+                    "doNotTranslate": true
+                  }
+                ],
+                "style": [
+                  "No trailing period",
+                  "No em dash"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Add or change glossary terms and house style",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetI18nGlossaryResponse"
+                },
+                "example": {
+                  "added": [
+                    "Shipeasy"
+                  ],
+                  "updated": [
+                    "provider"
+                  ],
+                  "style": [
+                    "No trailing period",
+                    "No em dash"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        },
+        "x-error-codes": [
+          "BAD_REQUEST",
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "NOT_FOUND",
+          "VALIDATION"
+        ],
+        "x-cli": {
+          "name": "set"
+        }
+      }
+    },
+    "/api/admin/i18n/glossary/{id}": {
+      "delete": {
+        "operationId": "archiveI18nGlossaryTerm",
+        "summary": "Remove a glossary term",
+        "description": "Remove one term from the glossary. Translations already written are not changed; later translate runs simply stop applying the term.\n\n**Use case:** Drop a term that no longer means one fixed thing in the product.",
+        "tags": [
+          "Glossary"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The glossary term's id.",
+            "schema": {
+              "$ref": "#/components/schemas/ResourceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remove a glossary term",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                },
+                "example": {
+                  "ok": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        },
+        "x-error-codes": [
+          "BAD_REQUEST",
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "NOT_FOUND"
+        ],
+        "x-cli": {
+          "name": "archive",
+          "positional": [
+            "id"
+          ]
         }
       }
     },
@@ -44512,6 +44793,10 @@
                 "updatedBy": {
                   "description": "Actor email that last edited the key.",
                   "type": "string"
+                },
+                "needsReview": {
+                  "description": "`true` while the value is a machine translation nobody has reviewed yet. Set by a push with `needs_review`, cleared by any edit that does not set it again. Absent from servers that predate the flag.",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -44664,6 +44949,11 @@
             "type": "boolean",
             "default": false,
             "description": "Overwrite keys that already exist with the submitted value instead of skipping them. Overwritten keys come back as `updated`. Off by default so a routine push can never clobber live translations."
+          },
+          "needs_review": {
+            "type": "boolean",
+            "default": false,
+            "description": "Flag every key this push writes (added, or overwritten with `force`) as needing review. Set it when the values are machine translations, so a reviewer can find them with the keys list's `needs_review` filter. Keys left `skipped` keep their flag."
           }
         },
         "required": [
@@ -44853,6 +45143,241 @@
           }
         }
       },
+      "I18nGlossaryTerm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "term",
+          "translation",
+          "doNotTranslate",
+          "note",
+          "profileId",
+          "profileName",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable opaque term id."
+          },
+          "term": {
+            "type": "string",
+            "description": "The source-language term, as written in the source copy (e.g. `provider`)."
+          },
+          "translation": {
+            "description": "The translation every key must use for this term, or `null` for a do-not-translate entry.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "doNotTranslate": {
+            "type": "boolean",
+            "description": "`true` when the term must stay exactly as written (brand and product names, codes)."
+          },
+          "note": {
+            "description": "What the term means in this product, to disambiguate it for the translator (e.g. `a clinician, never a supplier`), or `null`.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profileId": {
+            "description": "The target profile the term belongs to, or `null` for a project-wide term.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profileName": {
+            "description": "Name of that profile (e.g. `ru:prod`), or `null` for a project-wide term.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the term was last written."
+          },
+          "updatedBy": {
+            "type": "string",
+            "description": "Actor email that last wrote the term."
+          }
+        },
+        "description": "One glossary term."
+      },
+      "ListI18nGlossaryResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "terms",
+          "style"
+        ],
+        "properties": {
+          "terms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/I18nGlossaryTerm"
+            },
+            "description": "Matching terms, ordered by term."
+          },
+          "style": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "House style rules (e.g. `No trailing period`) — the project-wide rules, then, with `profile`, that profile's own rules, in order."
+          }
+        }
+      },
+      "SetI18nGlossaryRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Target profile — its name (e.g. `ru:prod`) or id. Omit to write project-wide terms."
+          },
+          "terms": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "term"
+              ],
+              "properties": {
+                "term": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "The source-language term."
+                },
+                "translation": {
+                  "description": "The translation to use. A term needs a `translation`, `doNotTranslate` or a `note`; a project-wide term usually carries only a `note` (its meaning) or `doNotTranslate`, a profile term the translation. Ignored when `doNotTranslate` is set.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "doNotTranslate": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Keep the term exactly as written in every locale."
+                },
+                "note": {
+                  "description": "What the term means in this product, for the translator.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 1000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Terms to add or overwrite in the scope. Terms not listed are left alone."
+          },
+          "style": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "description": "Replace the scope's house style rules with this list (`[]` clears them) — the profile's own rules with `profile`, else the project-wide rules every profile follows. Omit to leave them alone."
+          }
+        },
+        "description": "Body for `PUT /api/admin/i18n/glossary`. Send `terms`, `style`, or both."
+      },
+      "SetI18nGlossaryResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "added",
+          "updated",
+          "style"
+        ],
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Terms that were new in the scope."
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Terms that already existed in the scope and were overwritten."
+          },
+          "style": {
+            "description": "The scope's house style rules after the write, or `null` when the request did not send `style`.",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "Result of a glossary write."
+      },
+      "OkResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true,
+            "description": "Always `true` — the operation succeeded (errors use the error envelope instead)."
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false,
+        "description": "Generic success acknowledgement for operations with no meaningful payload."
+      },
       "UpdateI18nKeyRequest": {
         "type": "object",
         "properties": {
@@ -44861,7 +45386,7 @@
             "description": "New value for the key (the only overwrite path)."
           },
           "description": {
-            "description": "Optional human note to store with the key.",
+            "description": "Human note to store with the key — the context a translator reads. Omit to keep the current note.",
             "type": "string"
           },
           "variables": {
@@ -44886,6 +45411,10 @@
                 "type": "null"
               }
             ]
+          },
+          "needsReview": {
+            "description": "Keep the key flagged as needing review (`true`, e.g. an agent re-translating it). Omitted or `false` clears the flag — a person editing a value has reviewed it.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -44907,21 +45436,6 @@
         ],
         "additionalProperties": false,
         "description": "Updated key id."
-      },
-      "OkResponse": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "const": true,
-            "description": "Always `true` — the operation succeeded (errors use the error envelope instead)."
-          }
-        },
-        "required": [
-          "ok"
-        ],
-        "additionalProperties": false,
-        "description": "Generic success acknowledgement for operations with no meaningful payload."
       },
       "I18nDraft": {
         "type": "object",

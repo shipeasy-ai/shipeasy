@@ -102,6 +102,7 @@ const SKIP_TAGS = new Set([
   "Profiles",
   "Keys",
   "Drafts",
+  "Glossary",
   "API Keys",
   "Connectors",
   "Errors",

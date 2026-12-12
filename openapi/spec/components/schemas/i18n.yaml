@@ -110,6 +110,9 @@ ListI18nKeysResponse:
           updatedBy:
             description: Actor email that last edited the key.
             type: string
+          needsReview:
+            description: "`true` while the value is a machine translation nobody has reviewed yet. Set by a push with `needs_review`, cleared by any edit that does not set it again. Absent from servers that predate the flag."
+            type: boolean
         required:
           - id
           - key
@@ -173,6 +176,10 @@ PushI18nKeysRequest:
       type: boolean
       default: false
       description: Overwrite keys that already exist with the submitted value instead of skipping them. Overwritten keys come back as `updated`. Off by default so a routine push can never clobber live translations.
+    needs_review:
+      type: boolean
+      default: false
+      description: Flag every key this push writes (added, or overwritten with `force`) as needing review. Set it when the values are machine translations, so a reviewer can find them with the keys list's `needs_review` filter. Keys left `skipped` keep their flag.
   required:
     - profile_id
     - keys
@@ -221,7 +228,7 @@ UpdateI18nKeyRequest:
       type: string
       description: New value for the key (the only overwrite path).
     description:
-      description: Optional human note to store with the key.
+      description: Human note to store with the key — the context a translator reads. Omit to keep the current note.
       type: string
     variables:
       description: Explicit `{{var}}` placeholder names in the value. Omit to auto-derive them from the value.
@@ -238,6 +245,9 @@ UpdateI18nKeyRequest:
           minLength: 1
           maxLength: 128
         - type: "null"
+    needsReview:
+      description: Keep the key flagged as needing review (`true`, e.g. an agent re-translating it). Omitted or `false` clears the flag — a person editing a value has reviewed it.
+      type: boolean
   required:
     - value
   additionalProperties: false
@@ -673,3 +683,134 @@ I18nDiffProfileRef:
     name:
       type: string
       description: Profile name, e.g. `en:prod`.
+I18nGlossaryTerm:
+  type: object
+  additionalProperties: false
+  required: [id, term, translation, doNotTranslate, note, profileId, profileName, updatedAt, updatedBy]
+  properties:
+    id:
+      type: string
+      description: Stable opaque term id.
+    term:
+      type: string
+      description: The source-language term, as written in the source copy (e.g. `provider`).
+    translation:
+      description: The translation every key must use for this term, or `null` for a do-not-translate entry.
+      anyOf:
+        - type: string
+        - type: "null"
+    doNotTranslate:
+      type: boolean
+      description: "`true` when the term must stay exactly as written (brand and product names, codes)."
+    note:
+      description: What the term means in this product, to disambiguate it for the translator (e.g. `a clinician, never a supplier`), or `null`.
+      anyOf:
+        - type: string
+        - type: "null"
+    profileId:
+      description: The target profile the term belongs to, or `null` for a project-wide term.
+      anyOf:
+        - type: string
+        - type: "null"
+    profileName:
+      description: Name of that profile (e.g. `ru:prod`), or `null` for a project-wide term.
+      anyOf:
+        - type: string
+        - type: "null"
+    updatedAt:
+      type: string
+      format: date-time
+      description: When the term was last written.
+    updatedBy:
+      type: string
+      description: Actor email that last wrote the term.
+  description: One glossary term.
+ListI18nGlossaryResponse:
+  type: object
+  additionalProperties: false
+  required: [terms, style]
+  properties:
+    terms:
+      type: array
+      items:
+        $ref: "#/I18nGlossaryTerm"
+      description: Matching terms, ordered by term.
+    style:
+      type: array
+      items:
+        type: string
+      description: House style rules (e.g. `No trailing period`) — the project-wide rules, then, with `profile`, that profile's own rules, in order.
+SetI18nGlossaryRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    profile:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Target profile — its name (e.g. `ru:prod`) or id. Omit to write project-wide terms.
+    terms:
+      type: array
+      maxItems: 500
+      items:
+        type: object
+        additionalProperties: false
+        required: [term]
+        properties:
+          term:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The source-language term.
+          translation:
+            description: The translation to use. A term needs a `translation`, `doNotTranslate` or a `note`; a project-wide term usually carries only a `note` (its meaning) or `doNotTranslate`, a profile term the translation. Ignored when `doNotTranslate` is set.
+            anyOf:
+              - type: string
+                minLength: 1
+                maxLength: 500
+              - type: "null"
+          doNotTranslate:
+            type: boolean
+            default: false
+            description: Keep the term exactly as written in every locale.
+          note:
+            description: What the term means in this product, for the translator.
+            anyOf:
+              - type: string
+                maxLength: 1000
+              - type: "null"
+      description: Terms to add or overwrite in the scope. Terms not listed are left alone.
+    style:
+      type: array
+      maxItems: 50
+      items:
+        type: string
+        minLength: 1
+        maxLength: 300
+      description: Replace the scope's house style rules with this list (`[]` clears them) — the profile's own rules with `profile`, else the project-wide rules every profile follows. Omit to leave them alone.
+  description: Body for `PUT /api/admin/i18n/glossary`. Send `terms`, `style`, or both.
+SetI18nGlossaryResponse:
+  type: object
+  additionalProperties: false
+  required: [added, updated, style]
+  properties:
+    added:
+      type: array
+      items:
+        type: string
+      description: Terms that were new in the scope.
+    updated:
+      type: array
+      items:
+        type: string
+      description: Terms that already existed in the scope and were overwritten.
+    style:
+      description: The scope's house style rules after the write, or `null` when the request did not send `style`.
+      anyOf:
+        - type: array
+          items:
+            type: string
+        - type: "null"
+  description: Result of a glossary write.
+ArchiveI18nGlossaryTermResponse:
+  $ref: "./common.yaml#/OkResponse"

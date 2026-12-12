@@ -6175,7 +6175,8 @@ export const zListI18nKeysResponse = z.object({
         experimentId: z.string().nullish(),
         experimentName: z.string().nullish(),
         updatedAt: z.string(),
-        updatedBy: z.string()
+        updatedBy: z.string(),
+        needsReview: z.boolean().optional()
     })),
     total: z.number()
 });
@@ -6211,7 +6212,8 @@ export const zPushI18nKeysRequest = z.object({
         description: z.string().optional(),
         variables: z.array(z.string().min(1).max(64)).max(32).optional()
     })).min(1).max(5000),
-    force: z.boolean().optional().default(false)
+    force: z.boolean().optional().default(false),
+    needs_review: z.boolean().optional().default(false)
 });
 
 /**
@@ -6261,20 +6263,46 @@ export const zGetI18nDiffResponse = z.object({
 });
 
 /**
- * Body for `PUT /api/admin/i18n/keys/{id}`. Updates one existing key's value.
+ * One glossary term.
  */
-export const zUpdateI18nKeyRequest = z.object({
-    value: z.string(),
-    description: z.string().optional(),
-    variables: z.array(z.string().min(1).max(64)).max(32).optional(),
-    experimentId: z.string().min(1).max(128).nullish()
+export const zI18nGlossaryTerm = z.object({
+    id: z.string(),
+    term: z.string(),
+    translation: z.string().nullable(),
+    doNotTranslate: z.boolean(),
+    note: z.string().nullable(),
+    profileId: z.string().nullable(),
+    profileName: z.string().nullable(),
+    updatedAt: z.iso.datetime(),
+    updatedBy: z.string()
+});
+
+export const zListI18nGlossaryResponse = z.object({
+    terms: z.array(zI18nGlossaryTerm),
+    style: z.array(z.string())
 });
 
 /**
- * Updated key id.
+ * Body for `PUT /api/admin/i18n/glossary`. Send `terms`, `style`, or both.
  */
-export const zUpdateI18nKeyResponse = z.object({
-    id: z.string()
+export const zSetI18nGlossaryRequest = z.object({
+    profile: z.string().min(1).max(128).optional(),
+    terms: z.array(z.object({
+        term: z.string().min(1).max(200),
+        translation: z.string().min(1).max(500).nullish(),
+        doNotTranslate: z.boolean().optional().default(false),
+        note: z.string().max(1000).nullish()
+    })).max(500).optional(),
+    style: z.array(z.string().min(1).max(300)).max(50).optional()
+});
+
+/**
+ * Result of a glossary write.
+ */
+export const zSetI18nGlossaryResponse = z.object({
+    added: z.array(z.string()),
+    updated: z.array(z.string()),
+    style: z.array(z.string()).nullable()
 });
 
 /**
@@ -6282,6 +6310,24 @@ export const zUpdateI18nKeyResponse = z.object({
  */
 export const zOkResponse = z.object({
     ok: z.literal(true)
+});
+
+/**
+ * Body for `PUT /api/admin/i18n/keys/{id}`. Updates one existing key's value.
+ */
+export const zUpdateI18nKeyRequest = z.object({
+    value: z.string(),
+    description: z.string().optional(),
+    variables: z.array(z.string().min(1).max(64)).max(32).optional(),
+    experimentId: z.string().min(1).max(128).nullish(),
+    needsReview: z.boolean().optional()
+});
+
+/**
+ * Updated key id.
+ */
+export const zUpdateI18nKeyResponse = z.object({
+    id: z.string()
 });
 
 /**
@@ -9750,6 +9796,7 @@ export const zListI18nKeysQuery = z.object({
     profile_id: z.string().optional(),
     prefix: z.string().optional(),
     q: z.string().max(100).optional(),
+    needs_review: z.stringbool().optional(),
     limit: z.coerce.number().int().gte(1).lte(500).optional().default(200),
     offset: z.coerce.number().int().gte(0).optional().default(0)
 });
@@ -9797,6 +9844,44 @@ export const zGetI18nDiffQuery = z.object({
  * Diff a target profile against its source
  */
 export const zGetI18nDiffResponse2 = zGetI18nDiffResponse;
+
+export const zListI18nGlossaryHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+export const zListI18nGlossaryQuery = z.object({
+    profile: z.string().min(1).max(128).optional(),
+    q: z.string().max(100).optional()
+});
+
+/**
+ * List the translation glossary
+ */
+export const zListI18nGlossaryResponse2 = zListI18nGlossaryResponse;
+
+export const zSetI18nGlossaryBody = zSetI18nGlossaryRequest;
+
+export const zSetI18nGlossaryHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+/**
+ * Add or change glossary terms and house style
+ */
+export const zSetI18nGlossaryResponse2 = zSetI18nGlossaryResponse;
+
+export const zArchiveI18nGlossaryTermHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+export const zArchiveI18nGlossaryTermPath = z.object({
+    id: zResourceId
+});
+
+/**
+ * Remove a glossary term
+ */
+export const zArchiveI18nGlossaryTermResponse = zOkResponse;
 
 export const zDeleteI18nKeyHeaders = z.object({
     'X-Project-Id': z.string().optional()

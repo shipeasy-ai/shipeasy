@@ -3,11 +3,13 @@
 Stand up a new locale end-to-end: create the target profile, pull the source
 profile's keys **with their context**, load the project glossary and house
 style, translate in context-rich batches (in this agent), check the result for
-consistency and fit, push it, have a human review it, then publish to the CDN.
+consistency and fit, push it flagged for review, have a human review it, then
+publish to the CDN.
 
 There is **no single MCP tool or CLI verb** for the machine-translation step —
 this workflow orchestrates it over the i18n MCP tools (`i18n_profiles_create`,
-`i18n_keys_list`, `i18n_keys_push`, `i18n_profiles_publish`).
+`i18n_keys_list`, `i18n_glossary_list`, `i18n_glossary_set`, `i18n_keys_push`,
+`i18n_profiles_publish`).
 
 The target profile comes from the user (e.g. `fr:prod`); `--from` sets the
 source profile (default `en:prod`).
@@ -46,41 +48,55 @@ below exists to give the model that information and then check it used it.
    there (human edits) are skipped — the push is insert-only anyway, and they
    are the best evidence of the terms the team already chose.
 
-3. **Load the glossary and house style.** The project glossary lives in the
-   repo at `shipeasy-glossary.json` (project root, committed, reviewed like
-   code) so every translate run applies the same terms:
+3. **Load the glossary and house style.** The glossary is stored in Shipeasy,
+   so every translate run and every reviewer in the dashboard
+   (Translations → Glossary) applies the same terms. Load the one the target
+   profile translates with:
 
-   ```json
-   {
-     "doNotTranslate": ["Shipeasy", "SKU"],
-     "terms": {
-       "provider": { "description": "a clinician, never a supplier", "ru": "врач" },
-       "appointment desk": { "ru": "регистратура" }
-     },
-     "style": {
-       "*":  ["no trailing period on labels or one-sentence copy", "no em dash"],
-       "ru": ["use the formal «вы»"]
-     }
-   }
+   ```
+   mcp tool: i18n_glossary_list { "profile": "<target>" }
    ```
 
-   - `terms` keys are source-language terms (case-insensitive); each maps
-     locale codes (the part of the profile handle before `:`) to the one
-     translation to use. `description` disambiguates the meaning.
-   - `doNotTranslate` entries stay verbatim in every locale.
-   - `style` holds house rules: `*` applies to every locale, a locale code to
-     that locale only.
-   - `--glossary term=translation,…` pairs from the invocation are merged on
-     top for this run.
+   (CLI: `shipeasy i18n glossary list --profile <target>`.) It returns:
+
+   - `terms[]` — `term` (source language, matched case-insensitively), the
+     `translation` to use, `doNotTranslate` (stays verbatim), and `note` —
+     what the term means in this product. A term scoped to the target profile
+     already replaces the project-wide term of the same name.
+   - `style[]` — house style rules (project-wide first, then the profile's
+     own), e.g. "No trailing period", "No em dash".
+
+   `--glossary term=translation,…` pairs from the invocation are merged on top
+   for this run.
+
+   **Glossary still in the repo?** If the project has a committed
+   `shipeasy-glossary.json` (the earlier file-based format) and the stored
+   glossary is empty, import it first with `i18n_glossary_set`:
+   `doNotTranslate` entries and each term's `description` go in project-wide
+   (no `profile`: `{ "term", "doNotTranslate": true }` / `{ "term", "note" }`),
+   each term's translation for this locale goes in under the target profile
+   (`{ "profile": "<target>", "terms": [{ "term", "translation" }] }`), the
+   `"*"` style rules project-wide and the locale's rules on the profile
+   (`style`). After that the stored glossary is the source of truth.
 
    **No glossary yet, or no entries for this locale?** Build one before
    translating anything: scan the source values for recurring domain nouns,
    product names and ambiguous terms (a word used in 3+ keys, or one whose
    meaning depends on the domain — *provider*, *desk*, *account*, *plan*),
    propose a translation for each, and **show the list to the user to confirm**
-   (in an unattended run, write it and list it in the report as unconfirmed).
-   Save the confirmed entries to `shipeasy-glossary.json`. A consistent term
-   list is what stops the same concept being translated three ways.
+   (in an unattended run, save it and list it in the report as unconfirmed).
+   Save the confirmed entries with:
+
+   ```
+   mcp tool: i18n_glossary_set {
+     "profile": "<target>",
+     "terms": [ { "term": "provider", "translation": "врач", "note": "a clinician, never a supplier" } ]
+   }
+   ```
+
+   Meaning notes and do-not-translate entries that hold for every locale go in
+   without `profile`. A consistent term list is what stops the same concept
+   being translated three ways.
 
 4. **Translate in context-rich batches.** Group keys by namespace (the key
    path up to its last `.`) so each batch is one screen or feature. For every
@@ -109,7 +125,7 @@ below exists to give the model that information and then check it used it.
      whose translation does not contain that term's glossary translation (or
      a `doNotTranslate` entry that was translated). Also flag a recurring
      non-glossary term translated two different ways across keys — pick one
-     and add it to the glossary.
+     and add it to the glossary (`i18n_glossary_set`).
    - **Placeholders** — the set of placeholders differs from the source's.
    - **House style** — every `style` rule (e.g. a trailing `.` on a label or
      one-sentence string, an em dash `—`).
@@ -118,25 +134,32 @@ below exists to give the model that information and then check it used it.
      or list it for review if it can't be shortened without losing meaning.
    - **Leftovers** — source-language text left untranslated.
 
-6. **Push the translated values** into the target profile (insert-only — this
-   never clobbers human edits already made there; only add `"force": true` if
-   the user explicitly asked to re-translate over the existing values):
+6. **Push the translated values flagged for review** into the target profile
+   (insert-only — this never clobbers human edits already made there; only add
+   `"force": true` if the user explicitly asked to re-translate over the
+   existing values). `needs_review: true` marks every pushed value as a machine
+   translation nobody has checked yet:
 
    ```
    mcp tool: i18n_keys_push {
      "profile_id": "<target profile id>",
-     "keys": [ { "key": "home.cta", "value": "Commencer" }, … ]
+     "keys": [ { "key": "home.cta", "value": "Commencer" }, … ],
+     "needs_review": true
    }
    ```
 
+   (CLI: `shipeasy i18n push <file> --profile <target> --needs-review`.)
+
 7. **Hand off for review, then publish.** Machine-translated values need a
-   human pass before users see them. Write a review list to the user (and, for
-   a large run, to `shipeasy-translation-review-<locale>.md` in the repo): the
-   glossary terms you added or that are unconfirmed, every key the checks in
-   step 5 could not fully fix, and the keys whose source was most ambiguous.
-   **Don't publish until the user has reviewed it** — in an unattended run,
-   stop after the push and report the list. Once reviewed, publish
-   profile-wide:
+   human pass before users see them. Reviewers find them in the dashboard
+   (Translations → Keys, the **Needs review** scope) or with
+   `i18n_keys_list { "profile_id": "<target profile id>", "needs_review": true }`;
+   editing a value or marking it reviewed clears the flag. Also tell the user:
+   the glossary terms you added or that are unconfirmed, every key the checks
+   in step 5 could not fully fix, and the keys whose source was most
+   ambiguous. **Don't publish until the user has reviewed it** — in an
+   unattended run, stop after the push and report the list. Once reviewed,
+   publish profile-wide:
 
    ```
    mcp tool: i18n_profiles_publish { "profileId": "<target profile id>" }
@@ -157,6 +180,7 @@ below exists to give the model that information and then check it used it.
 - Keys with no `description` are the ambiguous ones — when the batch context
   still doesn't settle a meaning, suggest the user add a description to the
   source key (`i18n_keys_update`) rather than guessing.
-- Commit `shipeasy-glossary.json` changes with the run so the next run (and
-  the next locale) reuses the same terms.
+- Glossary changes are saved in Shipeasy (`i18n_glossary_set`), so the next
+  run, the next locale and the dashboard reuse the same terms — nothing to
+  commit.
 - No deletion here — removing a locale/profile is a dashboard action.
