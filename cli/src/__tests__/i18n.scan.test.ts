@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scanFiles, type ScanCandidate } from "../i18n/scan";
+import { collectKeyRefs } from "../commands/i18n";
 
 /**
  * FS/AST scanner test — CLI-strict (the scanner was vendored out of @shipeasy/mcp
@@ -85,5 +86,67 @@ describe("i18n scan (scanFiles)", () => {
       expect(c.file.endsWith("Page.tsx")).toBe(true);
       expect(c.line).toBeGreaterThan(0);
     }
+  });
+
+  describe("i18n.t(key, fallback[, vars]) in .ts/.tsx (shipeasy #745)", () => {
+    let d: string;
+    beforeAll(() => {
+      d = mkdtempSync(join(tmpdir(), "se-scan-t-"));
+      writeFileSync(
+        join(d, "billing.ts"),
+        [
+          `import { i18n } from "@shipeasy/sdk/client";`,
+          `const n = 3;`,
+          `const days = 2;`,
+          `export const title = i18n.t('billing.chargeCopay.title', 'Charge copay');`,
+          `export const count = i18n.t('billing.count', 'Text {{n}}', { n });`,
+          `export const lazy = () => i18n.t(`,
+          `  "billing.lazy",`,
+          `  "Lazy label",`,
+          `);`,
+          `export const cast = <string>(title as unknown);`,
+          `export const bad = i18n.t('billing.expires', \`Expires in \${days} days\`);`,
+          `export const dyn = i18n.t(someVar, 'ignored');`,
+        ].join("\n"),
+      );
+      writeFileSync(
+        join(d, "Banner.tsx"),
+        `export const B = () => <p>{i18n.t("banner.title", "Hello")}</p>;\nexport const C = () => <p>{t("banner.title")}</p>;`,
+      );
+      writeFileSync(join(d, "types.d.ts"), `declare const x: ReturnType<typeof t>; t("from.dts");`);
+    });
+    afterAll(() => rmSync(d, { recursive: true, force: true }));
+
+    it("finds member i18n.t calls with fallback + vars in plain .ts files", async () => {
+      const cs = await scanFiles([d], { keysOnly: true });
+      const byKey = Object.fromEntries(cs.map((c) => [c.suggested_key, c]));
+      expect(byKey["billing.chargeCopay.title"]?.fallback).toBe("Charge copay");
+      expect(byKey["billing.chargeCopay.title"]?.line).toBe(4);
+      expect(byKey["billing.count"]?.fallback).toBe("Text {{n}}");
+      expect(byKey["billing.lazy"]?.fallback).toBe("Lazy label");
+      expect(byKey["banner.title"]).toBeDefined();
+      expect(Object.keys(byKey)).not.toContain("from.dts");
+    });
+
+    it("flags a template-literal fallback with interpolation", async () => {
+      const cs = await scanFiles([d], { keysOnly: true });
+      const bad = cs.find((c) => c.suggested_key === "billing.expires");
+      expect(bad?.interpolated_fallback).toBe(true);
+      expect(bad?.fallback).toBeUndefined();
+      expect(cs.filter((c) => c.interpolated_fallback)).toHaveLength(1);
+    });
+
+    it("does not walk plain .ts files outside keys-only mode", async () => {
+      const cs = await scanFiles([d]);
+      expect(cs.some((c) => c.file.endsWith(".ts"))).toBe(false);
+    });
+
+    it("collectKeyRefs folds repeated keys with every location and the first fallback", async () => {
+      const refs = collectKeyRefs(await scanFiles([d], { keysOnly: true }));
+      const banner = refs.get("banner.title")!;
+      expect(banner.fallback).toBe("Hello");
+      expect(banner.locations).toHaveLength(2);
+      expect(banner.locations[0]).toMatch(/Banner\.tsx:1$/);
+    });
   });
 });

@@ -13,6 +13,13 @@ import { join, extname } from "node:path";
 
 const TRANSLATABLE_EXTENSIONS = new Set([".tsx", ".jsx"]);
 
+/**
+ * Extensions walked in keys-only mode (`i18n validate`). `t()` calls live in
+ * plain `.ts`/`.js` modules too (loaders, route meta, toasts) — only the
+ * JSX-literal detections are limited to `.tsx`/`.jsx`.
+ */
+const KEY_REF_EXTENSIONS = new Set([".tsx", ".jsx", ".ts", ".js", ".mts", ".cts", ".mjs", ".cjs"]);
+
 const TRANSLATABLE_ATTR_NAMES = new Set([
   "label",
   "title",
@@ -48,19 +55,48 @@ function isTranslatableText(text: string): boolean {
   return true;
 }
 
-async function walkFiles(dir: string, files: string[] = []): Promise<string[]> {
+async function walkFiles(
+  dir: string,
+  exts: Set<string>,
+  files: string[] = [],
+): Promise<string[]> {
   if (!existsSync(dir)) return files;
   const s = await stat(dir);
   if (s.isFile()) {
-    if (TRANSLATABLE_EXTENSIONS.has(extname(dir))) files.push(dir);
+    if (exts.has(extname(dir)) && !dir.endsWith(".d.ts")) files.push(dir);
     return files;
   }
   const entries = await readdir(dir);
   for (const entry of entries) {
     if (entry === "node_modules" || entry === ".next" || entry === "dist") continue;
-    await walkFiles(join(dir, entry), files);
+    await walkFiles(join(dir, entry), exts, files);
   }
   return files;
+}
+
+function scriptKindFor(filePath: string): ts.ScriptKind {
+  const ext = extname(filePath);
+  if (ext === ".tsx") return ts.ScriptKind.TSX;
+  if (ext === ".jsx") return ts.ScriptKind.JSX;
+  if (ext === ".ts" || ext === ".mts" || ext === ".cts") return ts.ScriptKind.TS;
+  return ts.ScriptKind.JS;
+}
+
+/** A string literal or a template literal with no `${…}` — a static string. */
+function staticString(node: ts.Node | undefined): string | undefined {
+  if (!node) return undefined;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  return undefined;
+}
+
+/**
+ * The translate call forms the SDK documents: a bare `t(…)` (the hook / a
+ * destructured `t`) and a member `<obj>.t(…)` (`i18n.t`, `shipeasy.i18n.t`).
+ */
+function isTranslateCallee(expr: ts.Expression): boolean {
+  if (ts.isIdentifier(expr)) return expr.text === "t";
+  if (ts.isPropertyAccessExpression(expr)) return expr.name.text === "t";
+  return false;
 }
 
 function posToLine(source: string, pos: number): number {
@@ -80,6 +116,14 @@ export interface ScanCandidate {
   suggested_key?: string;
   variables?: string[];
   kind: "jsx_text" | "jsx_mixed" | "string_prop" | "t_call";
+  /** `t_call` only: the static fallback (2nd argument), when one is given. */
+  fallback?: string;
+  /**
+   * `t_call` only: the fallback is a template literal with `${…}` — the value
+   * is baked into the source string, so a translation can never carry it.
+   * Use a `{{var}}` placeholder plus the vars argument instead.
+   */
+  interpolated_fallback?: boolean;
 }
 
 // ── AST scan ──────────────────────────────────────────────────────────────────
@@ -89,7 +133,7 @@ function scanSource(
   filePath: string,
   opts: { keysOnly?: boolean } = {},
 ): ScanCandidate[] {
-  const scriptKind = filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.JSX;
+  const scriptKind = scriptKindFor(filePath);
   const sourceFile = ts.createSourceFile(
     filePath,
     source,
@@ -201,26 +245,30 @@ function scanSource(
       }
     }
 
-    // ── t("key") calls ───────────────────────────────────────────────────
+    // ── t("key"[, fallback[, vars]]) / i18n.t(…) calls ───────────────────
     if (
       ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "t" &&
-      node.arguments.length === 1
+      isTranslateCallee(node.expression) &&
+      node.arguments.length >= 1 &&
+      node.arguments.length <= 3
     ) {
-      const arg = node.arguments[0]!;
-      if (ts.isStringLiteral(arg)) {
-        const key = arg.text;
+      const key = staticString(node.arguments[0]);
+      if (key) {
         const pos = node.getStart(sourceFile);
         if (!seenPos.has(pos)) {
           seenPos.add(pos);
-          results.push({
+          const fbNode = node.arguments[1];
+          const fallback = staticString(fbNode);
+          const candidate: ScanCandidate = {
             file: filePath,
             line: posToLine(source, pos),
             text: key,
             suggested_key: key,
             kind: "t_call",
-          });
+          };
+          if (fallback !== undefined) candidate.fallback = fallback;
+          if (fbNode && ts.isTemplateExpression(fbNode)) candidate.interpolated_fallback = true;
+          results.push(candidate);
         }
       }
     }
@@ -238,8 +286,9 @@ export async function scanFiles(
   paths: string[],
   opts: { keysOnly?: boolean } = {},
 ): Promise<ScanCandidate[]> {
+  const exts = opts.keysOnly ? KEY_REF_EXTENSIONS : TRANSLATABLE_EXTENSIONS;
   const allFiles: string[] = [];
-  for (const p of paths) await walkFiles(p, allFiles);
+  for (const p of paths) await walkFiles(p, exts, allFiles);
 
   const results: ScanCandidate[] = [];
 

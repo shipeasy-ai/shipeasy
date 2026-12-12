@@ -67,7 +67,11 @@ The i18n surface splits in two:
 4. **Publish the profile** — `i18n_profiles_publish` (skip if you used
    `i18n_keys_set`, which already publishes).
 5. **Validate** — `shipeasy i18n validate src --profile en:prod` (CLI-only;
-   non-zero exit when a `t("key")` in code is missing server-side). If the
+   non-zero exit when a `t("key")` / `i18n.t("key", "fallback")` in code is
+   missing server-side, listed with `file:line`; add `--push` to insert the
+   missing keys using each call's fallback as the value, then publish). It also
+   warns about a fallback written as a `${…}` template literal — use a
+   `{{var}}` placeholder plus the vars argument instead. If the
    loader script is in place, also load the page to verify the strings render.
 
 ## Hard rules
