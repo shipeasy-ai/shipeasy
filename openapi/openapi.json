@@ -10711,16 +10711,24 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
           }
         },
         "x-error-codes": [
+          "BAD_REQUEST",
           "UNAUTHORIZED",
-          "FORBIDDEN"
+          "FORBIDDEN",
+          "VALIDATION"
         ],
         "x-cli": {
           "name": "status"
@@ -10790,12 +10798,16 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
           }
         },
         "x-error-codes": [
           "BAD_REQUEST",
           "UNAUTHORIZED",
-          "FORBIDDEN"
+          "FORBIDDEN",
+          "VALIDATION"
         ],
         "x-cli": {
           "name": "search",
@@ -10843,6 +10855,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -10851,12 +10866,17 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
           }
         },
         "x-error-codes": [
+          "BAD_REQUEST",
           "UNAUTHORIZED",
           "FORBIDDEN",
-          "NOT_FOUND"
+          "NOT_FOUND",
+          "VALIDATION"
         ],
         "x-cli": {
           "name": "get",
@@ -10923,6 +10943,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -10937,6 +10960,7 @@
           }
         },
         "x-error-codes": [
+          "BAD_REQUEST",
           "UNAUTHORIZED",
           "FORBIDDEN",
           "NOT_FOUND",
@@ -11004,6 +11028,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -11012,12 +11039,17 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
           }
         },
         "x-error-codes": [
+          "BAD_REQUEST",
           "UNAUTHORIZED",
           "FORBIDDEN",
-          "NOT_FOUND"
+          "NOT_FOUND",
+          "VALIDATION"
         ],
         "x-cli": {
           "name": "graph"
@@ -11059,16 +11091,24 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
           }
         },
         "x-error-codes": [
+          "BAD_REQUEST",
           "UNAUTHORIZED",
-          "FORBIDDEN"
+          "FORBIDDEN",
+          "VALIDATION"
         ],
         "x-cli": {
           "name": "sources"
@@ -34121,7 +34161,6 @@
           "status",
           "updatedAt"
         ],
-        "additionalProperties": false,
         "description": "One note, without its body."
       },
       "SearchBrainNotesResponse": {

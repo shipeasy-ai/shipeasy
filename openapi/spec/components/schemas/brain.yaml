@@ -56,7 +56,9 @@ BrainNoteSummary:
     - summary
     - status
     - updatedAt
-  additionalProperties: false
+  # Open on purpose: every response extends this with allOf (depth, score,
+  # degree, the full note's body/facts/links). A closed base schema rejects
+  # those fields under allOf, so the contract suite failed every brain read.
   description: One note, without its body.
 BrainFact:
   type: object
