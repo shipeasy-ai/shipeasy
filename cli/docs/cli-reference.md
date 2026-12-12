@@ -4629,7 +4629,7 @@ shipeasy i18n publish --profile en:prod
 
 ### `shipeasy i18n validate`
 
-Check that all t('key', …) references in code exist on the server
+Check that every t('key', …) / i18n.t('key', 'fallback', vars) reference in code exists on the server
 
 ```bash
 shipeasy i18n validate [options] [paths...]
@@ -4641,7 +4641,8 @@ shipeasy i18n validate [options] [paths...]
 
 | Option | | Description |
 | --- | --- | --- |
-| `--profile <name>` | optional | Restrict the check to a single profile |
+| `--profile <name>` | optional | Restrict the check to a single profile (required with --push) |
+| `--push` | optional | Push the missing keys to --profile, using each call's fallback as the value (insert-only) |
 | `--json` | optional | Output as JSON |
 | `--project <id>` | optional | Project ID override |
 
@@ -4653,6 +4654,9 @@ shipeasy i18n validate ./src
 
 # Restrict the check to one profile
 shipeasy i18n validate ./src --profile en:prod
+
+# Add missing keys, using each i18n.t(key, fallback) fallback as the value
+shipeasy i18n validate ./src --profile en:prod --push
 ```
 
 ### `shipeasy i18n profiles`

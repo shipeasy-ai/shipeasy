@@ -1,12 +1,12 @@
 import { Command } from "commander";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { resolve, join, relative } from "node:path";
 import { getApiClient, ApiError, printApiError } from "../api/client";
 import { printJson, printTable } from "../util/output";
 import { getI18nClientKey, saveI18nClientKey } from "../util/project-config";
 import { API_BASE_URL } from "../auth/storage";
 import { withExamples } from "../util/examples";
-import { scanFiles } from "../i18n/scan";
+import { scanFiles, type ScanCandidate } from "../i18n/scan";
 
 // ── env helpers ───────────────────────────────────────────────────────────────
 
@@ -98,6 +98,30 @@ interface CreatedKey {
   expires_at: string | null;
 }
 
+export interface KeyRef {
+  key: string;
+  /** First static fallback seen for the key, if any call passes one. */
+  fallback?: string;
+  /** Every `file:line` the key is referenced at. */
+  locations: string[];
+}
+
+/** Fold `t_call` scan candidates into one entry per key (for `i18n validate`). */
+export function collectKeyRefs(candidates: ScanCandidate[]): Map<string, KeyRef> {
+  const refs = new Map<string, KeyRef>();
+  for (const c of candidates) {
+    if (c.kind !== "t_call" || !c.suggested_key) continue;
+    let ref = refs.get(c.suggested_key);
+    if (!ref) {
+      ref = { key: c.suggested_key, locations: [] };
+      refs.set(c.suggested_key, ref);
+    }
+    ref.locations.push(`${relative(process.cwd(), c.file) || c.file}:${c.line}`);
+    if (ref.fallback === undefined && c.fallback !== undefined) ref.fallback = c.fallback;
+  }
+  return refs;
+}
+
 export function i18nCommand(parent: Command): Command {
   const i18n = parent
     .command("i18n")
@@ -115,7 +139,7 @@ export function i18nCommand(parent: Command): Command {
       "- `push <file>` — insert new keys (insert-only; add `--force` to overwrite existing values).\n" +
       "- `update <key> <value>` — overwrite a single key's value.\n" +
       "- `publish` — publish a profile to the CDN (rebuilds the KV manifest, purges cache).\n" +
-      "- `validate` — check every `t('key')` in code still exists on the server.\n\n" +
+      "- `validate` — check every `t('key')` / `i18n.t('key', 'fallback')` in code still exists on the server (`--push` adds the missing ones).\n\n" +
       "**Profiles & loader.**\n" +
       "- `profiles list/create` — manage locale profiles (e.g. `default`, `en:prod`).\n" +
       "- `install-loader` — inject the SDK i18n loader script into your project.\n\n" +
@@ -549,20 +573,46 @@ export function i18nCommand(parent: Command): Command {
   // ── i18n validate ──────────────────────────────────────────────────────────
   const validate = i18n
     .command("validate [paths...]")
-    .description("Check that all t('key', …) references in code exist on the server")
-    .option("--profile <name>", "Restrict the check to a single profile")
+    .description(
+      "Check that every t('key', …) / i18n.t('key', 'fallback', vars) reference in code exists on the server",
+    )
+    .option("--profile <name>", "Restrict the check to a single profile (required with --push)")
+    .option(
+      "--push",
+      "Push the missing keys to --profile, using each call's fallback as the value (insert-only)",
+    )
     .option("--json", "Output as JSON")
     .option("--project <id>", "Project ID override")
     .action(
-      async (paths: string[], opts: { profile?: string; json?: boolean; project?: string }) => {
+      async (
+        paths: string[],
+        opts: { profile?: string; push?: boolean; json?: boolean; project?: string },
+      ) => {
         try {
-          const client = getApiClient(opts.project);
+          if (opts.push && !opts.profile) {
+            console.error("--push needs --profile <name> (the profile the keys are added to).");
+            process.exit(1);
+          }
+          const client = getApiClient(opts.project, { requireBinding: !!opts.push });
           const scanPaths = paths.length > 0 ? paths.map((p) => resolve(p)) : [process.cwd()];
           const candidates = await scanFiles(scanPaths, { keysOnly: true });
-          const referenced = new Set(
-            candidates.flatMap((c) => (c.suggested_key ? [c.suggested_key] : [])),
-          );
-          if (referenced.size === 0) {
+          const refs = collectKeyRefs(candidates);
+          const interpolated = candidates
+            .filter((c) => c.interpolated_fallback)
+            .map((c) => ({
+              key: c.suggested_key!,
+              location: `${relative(process.cwd(), c.file) || c.file}:${c.line}`,
+            }));
+          const printInterpolated = () => {
+            if (interpolated.length === 0) return;
+            console.log(
+              `\n${interpolated.length} fallback(s) are template literals with \${…} — the value is ` +
+                "baked into the source string and no translation can carry it. " +
+                "Use a {{var}} placeholder and pass the value in the vars argument:",
+            );
+            for (const w of interpolated) console.log(`  ! ${w.key}  ${w.location}`);
+          };
+          if (refs.size === 0) {
             const result = {
               status: "ok",
               message: "No i18n key references found in code.",
@@ -592,23 +642,75 @@ export function i18nCommand(parent: Command): Command {
             `/api/admin/i18n/keys${query}`,
           );
           const remoteKeys = new Set(remote.map((r) => r.key));
-          const missing = [...referenced].filter((k) => !remoteKeys.has(k));
-          const status = missing.length === 0 ? "ok" : "fail";
+          const missing = [...refs.values()].filter((r) => !remoteKeys.has(r.key));
+
+          const pushed: string[] = [];
+          let unpushable: string[] = [];
+          if (opts.push && profileId && missing.length > 0) {
+            const withValue = missing.filter((m) => m.fallback !== undefined);
+            unpushable = missing.filter((m) => m.fallback === undefined).map((m) => m.key);
+            const BATCH = 100;
+            for (let i = 0; i < withValue.length; i += BATCH) {
+              const batch = withValue
+                .slice(i, i + BATCH)
+                .map((m) => ({ key: m.key, value: m.fallback! }));
+              const res = await client.request<{ added?: string[] }>(
+                "POST",
+                "/api/admin/i18n/keys",
+                { profile_id: profileId, keys: batch, force: false },
+              );
+              pushed.push(...(res.added ?? batch.map((b) => b.key)));
+            }
+          }
+          const pushedSet = new Set(pushed);
+          const stillMissing = missing.filter((m) => !pushedSet.has(m.key));
+
+          const status = stillMissing.length === 0 ? "ok" : "fail";
           const result = {
             status,
-            checked: referenced.size,
-            missing_keys: missing,
+            checked: refs.size,
+            missing_keys: stillMissing.map((m) => m.key),
+            missing: stillMissing.map((m) => ({
+              key: m.key,
+              fallback: m.fallback ?? null,
+              locations: m.locations,
+            })),
+            ...(opts.push ? { pushed, unpushable } : {}),
+            interpolated_fallbacks: interpolated,
             message:
               status === "ok"
-                ? `All ${referenced.size} referenced keys exist on the server.`
-                : `${missing.length} key(s) missing from the server.`,
+                ? pushed.length > 0
+                  ? `Pushed ${pushed.length} missing key(s) to ${opts.profile}; all ${refs.size} referenced keys now exist.`
+                  : `All ${refs.size} referenced keys exist on the server.`
+                : `${stillMissing.length} key(s) missing from the server.`,
           };
-          if (opts.json) return printJson(result);
-          console.log(result.message);
-          if (missing.length > 0) {
-            for (const k of missing) console.log(`  • ${k}`);
-            process.exit(1);
+          if (opts.json) {
+            printJson(result);
+            if (stillMissing.length > 0) process.exit(1);
+            return;
           }
+          if (pushed.length > 0) {
+            console.log(`Pushed ${pushed.length} key(s) to ${opts.profile} (fallback as value):`);
+            for (const k of pushed) console.log(`  + ${k}`);
+            console.log("Run `shipeasy i18n publish --profile " + opts.profile + "` to ship them.\n");
+          }
+          console.log(result.message);
+          for (const m of stillMissing) {
+            const more = m.locations.length > 1 ? ` (+${m.locations.length - 1} more)` : "";
+            console.log(`  • ${m.key}  ${m.locations[0]}${more}`);
+          }
+          if (unpushable.length > 0) {
+            console.log(
+              `\n${unpushable.length} missing key(s) have no static fallback, so --push could not ` +
+                "add them — push their values with `shipeasy i18n push`.",
+            );
+          } else if (stillMissing.length > 0 && !opts.push && opts.profile) {
+            console.log(
+              `\nRe-run with --push to add them to ${opts.profile} using each call's fallback.`,
+            );
+          }
+          printInterpolated();
+          if (stillMissing.length > 0) process.exit(1);
         } catch (e) {
           printApiError(e);
           process.exit(1);
@@ -619,6 +721,10 @@ export function i18nCommand(parent: Command): Command {
   withExamples(validate, [
     { note: "Check all t('key') refs exist server-side", run: "shipeasy i18n validate ./src" },
     { note: "Restrict the check to one profile", run: "shipeasy i18n validate ./src --profile en:prod" },
+    {
+      note: "Add missing keys, using each i18n.t(key, fallback) fallback as the value",
+      run: "shipeasy i18n validate ./src --profile en:prod --push",
+    },
   ]);
 
   // ── i18n profiles {list,create} ────────────────────────────────────────────
