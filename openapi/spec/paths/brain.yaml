@@ -22,13 +22,19 @@
           application/json:
             schema:
               $ref: ../components/schemas/brain.yaml#/BrainStatus
+      "400":
+        $ref: ../components/responses.yaml#/BadRequest
       "401":
         $ref: ../components/responses.yaml#/Unauthorized
       "403":
         $ref: ../components/responses.yaml#/Forbidden
+      "422":
+        $ref: ../components/responses.yaml#/UnprocessableEntity
     x-error-codes:
+      - BAD_REQUEST
       - UNAUTHORIZED
       - FORBIDDEN
+      - VALIDATION
     x-cli:
       name: status
 /api/admin/brain/notes:
@@ -83,10 +89,13 @@
         $ref: ../components/responses.yaml#/Unauthorized
       "403":
         $ref: ../components/responses.yaml#/Forbidden
+      "422":
+        $ref: ../components/responses.yaml#/UnprocessableEntity
     x-error-codes:
       - BAD_REQUEST
       - UNAUTHORIZED
       - FORBIDDEN
+      - VALIDATION
     x-cli:
       name: search
       positional:
@@ -123,16 +132,22 @@
           application/json:
             schema:
               $ref: ../components/schemas/brain.yaml#/BrainNote
+      "400":
+        $ref: ../components/responses.yaml#/BadRequest
       "401":
         $ref: ../components/responses.yaml#/Unauthorized
       "403":
         $ref: ../components/responses.yaml#/Forbidden
       "404":
         $ref: ../components/responses.yaml#/NotFound
+      "422":
+        $ref: ../components/responses.yaml#/UnprocessableEntity
     x-error-codes:
+      - BAD_REQUEST
       - UNAUTHORIZED
       - FORBIDDEN
       - NOT_FOUND
+      - VALIDATION
     x-cli:
       name: get
       positional:
@@ -189,6 +204,8 @@
           application/json:
             schema:
               $ref: ../components/schemas/brain.yaml#/BrainCoverage
+      "400":
+        $ref: ../components/responses.yaml#/BadRequest
       "401":
         $ref: ../components/responses.yaml#/Unauthorized
       "403":
@@ -198,6 +215,7 @@
       "422":
         $ref: ../components/responses.yaml#/UnprocessableEntity
     x-error-codes:
+      - BAD_REQUEST
       - UNAUTHORIZED
       - FORBIDDEN
       - NOT_FOUND
@@ -250,16 +268,22 @@
           application/json:
             schema:
               $ref: ../components/schemas/brain.yaml#/BrainGraph
+      "400":
+        $ref: ../components/responses.yaml#/BadRequest
       "401":
         $ref: ../components/responses.yaml#/Unauthorized
       "403":
         $ref: ../components/responses.yaml#/Forbidden
       "404":
         $ref: ../components/responses.yaml#/NotFound
+      "422":
+        $ref: ../components/responses.yaml#/UnprocessableEntity
     x-error-codes:
+      - BAD_REQUEST
       - UNAUTHORIZED
       - FORBIDDEN
       - NOT_FOUND
+      - VALIDATION
     x-cli:
       name: graph
 /api/admin/brain/sources:
@@ -289,13 +313,19 @@
           application/json:
             schema:
               $ref: ../components/schemas/brain.yaml#/ListBrainSourcesResponse
+      "400":
+        $ref: ../components/responses.yaml#/BadRequest
       "401":
         $ref: ../components/responses.yaml#/Unauthorized
       "403":
         $ref: ../components/responses.yaml#/Forbidden
+      "422":
+        $ref: ../components/responses.yaml#/UnprocessableEntity
     x-error-codes:
+      - BAD_REQUEST
       - UNAUTHORIZED
       - FORBIDDEN
+      - VALIDATION
     x-cli:
       name: sources
 /api/admin/brain/ingest:

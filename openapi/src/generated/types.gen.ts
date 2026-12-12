@@ -18473,6 +18473,10 @@ export type GetBrainStatusData = {
 
 export type GetBrainStatusErrors = {
     /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
      * Missing or invalid admin SDK key.
      */
     401: Error;
@@ -18480,6 +18484,10 @@ export type GetBrainStatusErrors = {
      * The key is valid but not allowed to perform this action.
      */
     403: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
 };
 
 export type GetBrainStatusError = GetBrainStatusErrors[keyof GetBrainStatusErrors];
@@ -18532,6 +18540,10 @@ export type SearchBrainNotesErrors = {
      * The key is valid but not allowed to perform this action.
      */
     403: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
 };
 
 export type SearchBrainNotesError = SearchBrainNotesErrors[keyof SearchBrainNotesErrors];
@@ -18565,6 +18577,10 @@ export type GetBrainNoteData = {
 
 export type GetBrainNoteErrors = {
     /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
      * Missing or invalid admin SDK key.
      */
     401: Error;
@@ -18576,6 +18592,10 @@ export type GetBrainNoteErrors = {
      * The resource does not exist or is not visible to the caller.
      */
     404: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
 };
 
 export type GetBrainNoteError = GetBrainNoteErrors[keyof GetBrainNoteErrors];
@@ -18616,6 +18636,10 @@ export type GetBrainCoverageData = {
 };
 
 export type GetBrainCoverageErrors = {
+    /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
     /**
      * Missing or invalid admin SDK key.
      */
@@ -18673,6 +18697,10 @@ export type GetBrainGraphData = {
 
 export type GetBrainGraphErrors = {
     /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
      * Missing or invalid admin SDK key.
      */
     401: Error;
@@ -18684,6 +18712,10 @@ export type GetBrainGraphErrors = {
      * The resource does not exist or is not visible to the caller.
      */
     404: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
 };
 
 export type GetBrainGraphError = GetBrainGraphErrors[keyof GetBrainGraphErrors];
@@ -18717,6 +18749,10 @@ export type ListBrainSourcesData = {
 
 export type ListBrainSourcesErrors = {
     /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
      * Missing or invalid admin SDK key.
      */
     401: Error;
@@ -18724,6 +18760,10 @@ export type ListBrainSourcesErrors = {
      * The key is valid but not allowed to perform this action.
      */
     403: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
 };
 
 export type ListBrainSourcesError = ListBrainSourcesErrors[keyof ListBrainSourcesErrors];

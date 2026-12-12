@@ -3305,6 +3305,7 @@ _Parameters_
 
 _Errors_ — beyond the [common errors](#errors):
 
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
 - `NOT_FOUND` — The resource does not exist or is not visible to the caller.
 - `VALIDATION` — The request body failed structural (schema) validation.
 
@@ -3327,7 +3328,9 @@ _Parameters_
 
 _Errors_ — beyond the [common errors](#errors):
 
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
 - `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+- `VALIDATION` — The request body failed structural (schema) validation.
 
 #### `ops_brain_graph`
 
@@ -3350,7 +3353,9 @@ _Parameters_
 
 _Errors_ — beyond the [common errors](#errors):
 
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
 - `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+- `VALIDATION` — The request body failed structural (schema) validation.
 
 #### `ops_brain_ingest`
 
@@ -3413,6 +3418,7 @@ _Parameters_
 _Errors_ — beyond the [common errors](#errors):
 
 - `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
+- `VALIDATION` — The request body failed structural (schema) validation.
 
 #### `ops_brain_sources`
 
@@ -3427,6 +3433,11 @@ _Parameters_
 | Parameter | | Type | Description |
 | --- | --- | --- | --- |
 | `limit` | optional | `integer` | Maximum sources (1-200). Defaults to 50. _(1–200)_ |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
+- `VALIDATION` — The request body failed structural (schema) validation.
 
 #### `ops_brain_status`
 
@@ -3444,6 +3455,11 @@ read the status again.
 _Parameters_
 
 _No parameters._
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
+- `VALIDATION` — The request body failed structural (schema) validation.
 
 ### Investigations
 

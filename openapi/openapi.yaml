@@ -8085,13 +8085,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BrainStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       x-error-codes:
+        - BAD_REQUEST
         - UNAUTHORIZED
         - FORBIDDEN
+        - VALIDATION
       x-cli:
         name: status
   /api/admin/brain/notes:
@@ -8146,10 +8152,13 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       x-error-codes:
         - BAD_REQUEST
         - UNAUTHORIZED
         - FORBIDDEN
+        - VALIDATION
       x-cli:
         name: search
         positional:
@@ -8186,16 +8195,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BrainNote'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       x-error-codes:
+        - BAD_REQUEST
         - UNAUTHORIZED
         - FORBIDDEN
         - NOT_FOUND
+        - VALIDATION
       x-cli:
         name: get
         positional:
@@ -8252,6 +8267,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BrainCoverage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -8261,6 +8278,7 @@ paths:
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
       x-error-codes:
+        - BAD_REQUEST
         - UNAUTHORIZED
         - FORBIDDEN
         - NOT_FOUND
@@ -8313,16 +8331,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BrainGraph'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       x-error-codes:
+        - BAD_REQUEST
         - UNAUTHORIZED
         - FORBIDDEN
         - NOT_FOUND
+        - VALIDATION
       x-cli:
         name: graph
   /api/admin/brain/sources:
@@ -8352,13 +8376,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ListBrainSourcesResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       x-error-codes:
+        - BAD_REQUEST
         - UNAUTHORIZED
         - FORBIDDEN
+        - VALIDATION
       x-cli:
         name: sources
   /api/admin/brain/ingest:
@@ -24632,7 +24662,6 @@ components:
         - summary
         - status
         - updatedAt
-      additionalProperties: false
       description: One note, without its body.
     SearchBrainNotesResponse:
       type: object
