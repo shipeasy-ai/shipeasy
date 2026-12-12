@@ -417,6 +417,9 @@ tags:
   - name: Drafts
     parent: i18n
     description: Machine-translation drafts awaiting review before publish.
+  - name: Glossary
+    parent: i18n
+    description: The translation glossary — terms with their fixed translation, do-not-translate entries, and per-profile house style rules that every translate run applies.
   - name: Errors
     description: |-
       Tracked production errors: the deduplicated, fingerprinted error stream the
@@ -739,6 +742,10 @@ paths:
     $ref: ./paths/i18n.yaml#/~1api~1admin~1i18n~1keys
   /api/admin/i18n/diff:
     $ref: ./paths/i18n.yaml#/~1api~1admin~1i18n~1diff
+  /api/admin/i18n/glossary:
+    $ref: ./paths/i18n.yaml#/~1api~1admin~1i18n~1glossary
+  /api/admin/i18n/glossary/{id}:
+    $ref: ./paths/i18n.yaml#/~1api~1admin~1i18n~1glossary~1{id}
   /api/admin/i18n/keys/{id}:
     $ref: ./paths/i18n.yaml#/~1api~1admin~1i18n~1keys~1{id}
   /api/admin/i18n/drafts:

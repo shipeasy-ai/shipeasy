@@ -5409,6 +5409,7 @@ _Parameters_
 | `profile_id` | optional | `string` | Profile id to list keys for. |
 | `prefix` | optional | `string` | Only keys whose name starts with this. |
 | `q` | optional | `string` | Free-text search — matches keys whose name, value, OR description contains this substring (case-insensitive). Use it to find the key behind a piece of on-screen copy. _(length 0–100)_ |
+| `needs_review` | optional | `boolean` | `true` lists only keys still flagged for review (machine translations nobody has checked yet); `false` only keys that are not. Omit for both. |
 | `limit` | optional | `integer` | Max keys to return (1–500). Defaults to 200. _(default `200`; 1–500)_ |
 | `offset` | optional | `integer` | Number of keys to skip before returning `limit` rows (offset pagination). _(default `0`; ≥ 0)_ |
 
@@ -5423,6 +5424,7 @@ _Parameters_
 | `profile_id` | required | `string` | Target profile id to add keys to. _(format: uuid)_ |
 | `keys` | required | `object[]` | Keys to add. Insert-only by default — existing keys are reported back as `skipped` (set `force` to overwrite them instead). |
 | `force` | optional | `boolean` | Overwrite keys that already exist with the submitted value instead of skipping them. Overwritten keys come back as `updated`. Off by default so a routine push can never clobber live translations. _(default `false`)_ |
+| `needs_review` | optional | `boolean` | Flag every key this push writes (added, or overwritten with `force`) as needing review. Set it when the values are machine translations, so a reviewer can find them with the keys list's `needs_review` filter. Keys left `skipped` keep their flag. _(default `false`)_ |
 
 #### `i18n_keys_set`
 
@@ -5447,9 +5449,10 @@ _Parameters_
 | --- | --- | --- | --- |
 | `id` | required | `string` | A resource path identifier — an opaque `xxx_<ULID>` id (~30 chars) or the resource's `name`/`key`. 1–128 characters; the upper bound matches the longest name/key any resource accepts, so an over-long value can never name a real row. _(length 1–128)_ |
 | `value` | required | `string` | New value for the key (the only overwrite path). |
-| `description` | optional | `string` | Optional human note to store with the key. |
+| `description` | optional | `string` | Human note to store with the key — the context a translator reads. Omit to keep the current note. |
 | `variables` | optional | `string[]` | Explicit `{{var}}` placeholder names in the value. Omit to auto-derive them from the value. |
 | `experimentId` | optional | `any` | Link this key's copy change to an experiment (id or name) so the change can be tracked against it. `null` removes the link; omit to leave the current link untouched. A data link only — it does not change what the key serves. |
+| `needsReview` | optional | `boolean` | Keep the key flagged as needing review (`true`, e.g. an agent re-translating it). Omitted or `false` clears the flag — a person editing a value has reviewed it. |
 
 ### Drafts
 
@@ -5486,6 +5489,75 @@ _Parameters_
 | --- | --- | --- | --- |
 | `draftId` | required | `string` | A resource path identifier — an opaque `xxx_<ULID>` id (~30 chars) or the resource's `name`/`key`. 1–128 characters; the upper bound matches the longest name/key any resource accepts, so an over-long value can never name a real row. _(length 1–128)_ |
 | `status` | optional | `"open" \| "merged" \| "abandoned"` | New lifecycle state for the draft. |
+
+### Glossary
+
+The translation glossary — terms with their fixed translation, do-not-translate entries, and per-profile house style rules that every translate run applies.
+
+#### `i18n_glossary_archive`
+
+**Remove a glossary term**
+
+Remove one term from the glossary. Translations already written are not changed; later translate runs simply stop applying the term.
+
+**Use case:** Drop a term that no longer means one fixed thing in the product.
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `id` | required | `string` | A resource path identifier — an opaque `xxx_<ULID>` id (~30 chars) or the resource's `name`/`key`. 1–128 characters; the upper bound matches the longest name/key any resource accepts, so an over-long value can never name a real row. _(length 1–128)_ |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+
+#### `i18n_glossary_list`
+
+**List the translation glossary**
+
+List glossary terms: a source term with the fixed translation every translate run must use, or a do-not-translate entry (brand and product names, codes) that stays as written.
+
+Terms are project-wide (`profileId: null`) or belong to one target profile. With `profile`, the response is the glossary that profile translates with — its own terms plus the project-wide ones, a profile term replacing a project-wide term of the same name — and `style` holds the project-wide house style rules followed by that profile's own. Without `profile`, every term in every scope is listed and `style` holds the project-wide rules.
+
+**Use case:** Load the glossary before machine-translating a profile, so terms come out the same in every key.
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `profile` | optional | `string` | Target profile — its name (e.g. `ru:prod`) or id. Omit to list every scope. _(length 1–128)_ |
+| `q` | optional | `string` | Only terms whose source term or translation contains this text (case-insensitive). _(length 0–100)_ |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+
+#### `i18n_glossary_set`
+
+**Add or change glossary terms and house style**
+
+Upsert glossary terms into one scope — project-wide when `profile` is omitted, else that target profile — and optionally replace that scope's house style rules.
+
+A term is matched case-insensitively within its scope: an existing term is overwritten with the submitted translation, do-not-translate flag and note, a new one is added. Terms not in the body are left alone. `style` replaces the scope's whole rule list (`[]` clears it).
+
+**Use case:** Fix how a domain word is translated (`provider` → `врач`) or import a glossary file once, so every later translate run and every reviewer in the dashboard uses the same terms.
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `profile` | optional | `string` | Target profile — its name (e.g. `ru:prod`) or id. Omit to write project-wide terms. _(length 1–128)_ |
+| `terms` | optional | `object[]` | Terms to add or overwrite in the scope. Terms not listed are left alone. |
+| `style` | optional | `string[]` | Replace the scope's house style rules with this list (`[]` clears them) — the profile's own rules with `profile`, else the project-wide rules every profile follows. Omit to leave them alone. |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+- `VALIDATION` — The request body failed structural (schema) validation.
 
 ## Errors
 

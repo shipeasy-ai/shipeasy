@@ -10951,6 +10951,10 @@ export type ListI18nKeysResponse = {
          * Actor email that last edited the key.
          */
         updatedBy: string;
+        /**
+         * `true` while the value is a machine translation nobody has reviewed yet. Set by a push with `needs_review`, cleared by any edit that does not set it again. Absent from servers that predate the flag.
+         */
+        needsReview?: boolean;
     }>;
     /**
      * Total matching keys across all pages (ignores `limit`/`offset`).
@@ -11032,6 +11036,10 @@ export type PushI18nKeysRequest = {
      * Overwrite keys that already exist with the submitted value instead of skipping them. Overwritten keys come back as `updated`. Off by default so a routine push can never clobber live translations.
      */
     force?: boolean;
+    /**
+     * Flag every key this push writes (added, or overwritten with `force`) as needing review. Set it when the values are machine translations, so a reviewer can find them with the keys list's `needs_review` filter. Keys left `skipped` keep their flag.
+     */
+    needs_review?: boolean;
 };
 
 /**
@@ -11125,35 +11133,109 @@ export type GetI18nDiffResponse = {
 };
 
 /**
- * Body for `PUT /api/admin/i18n/keys/{id}`. Updates one existing key's value.
+ * One glossary term.
  */
-export type UpdateI18nKeyRequest = {
+export type I18nGlossaryTerm = {
     /**
-     * New value for the key (the only overwrite path).
+     * Stable opaque term id.
      */
-    value: string;
+    id: string;
     /**
-     * Optional human note to store with the key.
+     * The source-language term, as written in the source copy (e.g. `provider`).
      */
-    description?: string;
+    term: string;
     /**
-     * Explicit `{{var}}` placeholder names in the value. Omit to auto-derive them from the value.
+     * The translation every key must use for this term, or `null` for a do-not-translate entry.
      */
-    variables?: Array<string>;
+    translation: string | null;
     /**
-     * Link this key's copy change to an experiment (id or name) so the change can be tracked against it. `null` removes the link; omit to leave the current link untouched. A data link only — it does not change what the key serves.
+     * `true` when the term must stay exactly as written (brand and product names, codes).
      */
-    experimentId?: string | null;
+    doNotTranslate: boolean;
+    /**
+     * What the term means in this product, to disambiguate it for the translator (e.g. `a clinician, never a supplier`), or `null`.
+     */
+    note: string | null;
+    /**
+     * The target profile the term belongs to, or `null` for a project-wide term.
+     */
+    profileId: string | null;
+    /**
+     * Name of that profile (e.g. `ru:prod`), or `null` for a project-wide term.
+     */
+    profileName: string | null;
+    /**
+     * When the term was last written.
+     */
+    updatedAt: string;
+    /**
+     * Actor email that last wrote the term.
+     */
+    updatedBy: string;
+};
+
+export type ListI18nGlossaryResponse = {
+    /**
+     * Matching terms, ordered by term.
+     */
+    terms: Array<I18nGlossaryTerm>;
+    /**
+     * House style rules (e.g. `No trailing period`) — the project-wide rules, then, with `profile`, that profile's own rules, in order.
+     */
+    style: Array<string>;
 };
 
 /**
- * Updated key id.
+ * Body for `PUT /api/admin/i18n/glossary`. Send `terms`, `style`, or both.
  */
-export type UpdateI18nKeyResponse = {
+export type SetI18nGlossaryRequest = {
     /**
-     * Id of the key that was updated.
+     * Target profile — its name (e.g. `ru:prod`) or id. Omit to write project-wide terms.
      */
-    id: string;
+    profile?: string;
+    /**
+     * Terms to add or overwrite in the scope. Terms not listed are left alone.
+     */
+    terms?: Array<{
+        /**
+         * The source-language term.
+         */
+        term: string;
+        /**
+         * The translation to use. A term needs a `translation`, `doNotTranslate` or a `note`; a project-wide term usually carries only a `note` (its meaning) or `doNotTranslate`, a profile term the translation. Ignored when `doNotTranslate` is set.
+         */
+        translation?: string | null;
+        /**
+         * Keep the term exactly as written in every locale.
+         */
+        doNotTranslate?: boolean;
+        /**
+         * What the term means in this product, for the translator.
+         */
+        note?: string | null;
+    }>;
+    /**
+     * Replace the scope's house style rules with this list (`[]` clears them) — the profile's own rules with `profile`, else the project-wide rules every profile follows. Omit to leave them alone.
+     */
+    style?: Array<string>;
+};
+
+/**
+ * Result of a glossary write.
+ */
+export type SetI18nGlossaryResponse = {
+    /**
+     * Terms that were new in the scope.
+     */
+    added: Array<string>;
+    /**
+     * Terms that already existed in the scope and were overwritten.
+     */
+    updated: Array<string>;
+    /**
+     * The scope's house style rules after the write, or `null` when the request did not send `style`.
+     */
+    style: Array<string> | null;
 };
 
 /**
@@ -11164,6 +11246,42 @@ export type OkResponse = {
      * Always `true` — the operation succeeded (errors use the error envelope instead).
      */
     ok: true;
+};
+
+/**
+ * Body for `PUT /api/admin/i18n/keys/{id}`. Updates one existing key's value.
+ */
+export type UpdateI18nKeyRequest = {
+    /**
+     * New value for the key (the only overwrite path).
+     */
+    value: string;
+    /**
+     * Human note to store with the key — the context a translator reads. Omit to keep the current note.
+     */
+    description?: string;
+    /**
+     * Explicit `{{var}}` placeholder names in the value. Omit to auto-derive them from the value.
+     */
+    variables?: Array<string>;
+    /**
+     * Link this key's copy change to an experiment (id or name) so the change can be tracked against it. `null` removes the link; omit to leave the current link untouched. A data link only — it does not change what the key serves.
+     */
+    experimentId?: string | null;
+    /**
+     * Keep the key flagged as needing review (`true`, e.g. an agent re-translating it). Omitted or `false` clears the flag — a person editing a value has reviewed it.
+     */
+    needsReview?: boolean;
+};
+
+/**
+ * Updated key id.
+ */
+export type UpdateI18nKeyResponse = {
+    /**
+     * Id of the key that was updated.
+     */
+    id: string;
 };
 
 /**
@@ -23023,6 +23141,10 @@ export type ListI18nKeysData = {
          */
         q?: string;
         /**
+         * `true` lists only keys still flagged for review (machine translations nobody has checked yet); `false` only keys that are not. Omit for both.
+         */
+        needs_review?: boolean;
+        /**
          * Max keys to return (1–500). Defaults to 200.
          */
         limit?: number;
@@ -23245,6 +23367,173 @@ export type GetI18nDiffResponses = {
 };
 
 export type GetI18nDiffResponse2 = GetI18nDiffResponses[keyof GetI18nDiffResponses];
+
+export type ListI18nGlossaryData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Target profile — its name (e.g. `ru:prod`) or id. Omit to list every scope.
+         */
+        profile?: string;
+        /**
+         * Only terms whose source term or translation contains this text (case-insensitive).
+         */
+        q?: string;
+    };
+    url: '/api/admin/i18n/glossary';
+};
+
+export type ListI18nGlossaryErrors = {
+    /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The mutation conflicts with current state.
+     */
+    409: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
+};
+
+export type ListI18nGlossaryError = ListI18nGlossaryErrors[keyof ListI18nGlossaryErrors];
+
+export type ListI18nGlossaryResponses = {
+    /**
+     * List the translation glossary
+     */
+    200: ListI18nGlossaryResponse;
+};
+
+export type ListI18nGlossaryResponse2 = ListI18nGlossaryResponses[keyof ListI18nGlossaryResponses];
+
+export type SetI18nGlossaryData = {
+    body: SetI18nGlossaryRequest;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/admin/i18n/glossary';
+};
+
+export type SetI18nGlossaryErrors = {
+    /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The mutation conflicts with current state.
+     */
+    409: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
+};
+
+export type SetI18nGlossaryError = SetI18nGlossaryErrors[keyof SetI18nGlossaryErrors];
+
+export type SetI18nGlossaryResponses = {
+    /**
+     * Add or change glossary terms and house style
+     */
+    200: SetI18nGlossaryResponse;
+};
+
+export type SetI18nGlossaryResponse2 = SetI18nGlossaryResponses[keyof SetI18nGlossaryResponses];
+
+export type ArchiveI18nGlossaryTermData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path: {
+        /**
+         * The glossary term's id.
+         */
+        id: ResourceId;
+    };
+    query?: never;
+    url: '/api/admin/i18n/glossary/{id}';
+};
+
+export type ArchiveI18nGlossaryTermErrors = {
+    /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The mutation conflicts with current state.
+     */
+    409: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
+};
+
+export type ArchiveI18nGlossaryTermError = ArchiveI18nGlossaryTermErrors[keyof ArchiveI18nGlossaryTermErrors];
+
+export type ArchiveI18nGlossaryTermResponses = {
+    /**
+     * Remove a glossary term
+     */
+    200: OkResponse;
+};
+
+export type ArchiveI18nGlossaryTermResponse = ArchiveI18nGlossaryTermResponses[keyof ArchiveI18nGlossaryTermResponses];
 
 export type DeleteI18nKeyData = {
     body?: never;
