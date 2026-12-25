@@ -4073,6 +4073,30 @@ export const zTrailRollout = z.object({
 });
 
 /**
+ * Where a marketing action on a trail's plan happens.
+ */
+export const zTrailMarketingChannel = z.enum([
+    'blog',
+    'email',
+    'social',
+    'ads',
+    'landing',
+    'community',
+    'press',
+    'in_app',
+    'other'
+]);
+
+/**
+ * Whether, and how far, autopilot approves a trail's marketing drafts. Off unless a person turns it on (`approve` defaults to `false`), so turning autopilot on for the code never starts sending marketing. With it on, a draft submitted for review is approved as `autopilot (authorized by <the person who turned autopilot on>)` when it is inside these limits, and approval is what sends it at its timing. A draft outside them — a channel not listed, an email past `maxRecipients`, copy that still has a placeholder — never pauses autopilot; it stays in review for a person, who is told. The plan's daily email cap, the suppression list and the `marketing.pause_sends` kill switch apply to an autopilot approval exactly as to a person's. Each field omitted keeps its current value.
+ */
+export const zTrailAutopilotMarketingLimits = z.object({
+    approve: z.boolean().optional(),
+    channels: z.array(zTrailMarketingChannel).max(9).optional(),
+    maxRecipients: z.int().gte(0).lte(250000).nullish()
+});
+
+/**
  * What autopilot may do and spend on one trail. Crossing any one pauses it at a safe point and hands the trail to its owner. The project's defaults live in `trail-gates` `autopilot`.
  */
 export const zTrailAutopilotLimits = z.object({
@@ -4081,7 +4105,8 @@ export const zTrailAutopilotLimits = z.object({
     types: z.array(zTrailType).max(3),
     maxFixRounds: z.int().gte(0).lte(10),
     maxPullBacks: z.int().gte(0).lte(10),
-    maxRuns: z.int().gte(0).lte(100)
+    maxRuns: z.int().gte(0).lte(100),
+    marketing: zTrailAutopilotMarketingLimits.optional()
 });
 
 /**
@@ -4309,21 +4334,6 @@ export const zTrailPlanBreakdown = z.object({
     milestones: z.array(zTrailPlanMilestone).max(12),
     items: z.array(zTrailPlanItem).max(60)
 });
-
-/**
- * Where a marketing action on a trail's plan happens.
- */
-export const zTrailMarketingChannel = z.enum([
-    'blog',
-    'email',
-    'social',
-    'ads',
-    'landing',
-    'community',
-    'press',
-    'in_app',
-    'other'
-]);
 
 /**
  * The plan's marketing strategy — tracked, never executed. Every channel is also a breakdown item of the same title with `workKind` `marketing`, so it has an owner, a status and a place on the timeline.
@@ -4875,7 +4885,8 @@ export const zTrailAutopilotSettings = z.object({
         types: z.array(zTrailType).max(3).optional(),
         maxFixRounds: z.int().gte(0).lte(10).optional(),
         maxPullBacks: z.int().gte(0).lte(10).optional(),
-        maxRuns: z.int().gte(0).lte(100).optional()
+        maxRuns: z.int().gte(0).lte(100).optional(),
+        marketing: zTrailAutopilotMarketingLimits.optional()
     }).optional()
 });
 

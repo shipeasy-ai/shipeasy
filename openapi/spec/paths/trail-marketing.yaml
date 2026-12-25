@@ -43,7 +43,7 @@
     operationId: createTrailMarketingAsset
     summary: Draft a marketing asset
     description: 'Draft an email, post or ad for one of the trail''s marketing channels. The channel decides the kind: `email` makes an email, `ads` an ad, every other channel a post. The draft goes nowhere
-      until it is submitted and a person approves it.
+      until it is submitted and approved: by a person, or by autopilot on a trail where a person turned marketing approval on.
 
 
       Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
@@ -207,7 +207,7 @@
   post:
     operationId: submitTrailMarketingAsset
     summary: Submit a marketing asset for review
-    description: 'Move a draft to `in_review`, where a person approves it or asks for changes.
+    description: 'Move a draft to `in_review`, where a person approves it or asks for changes. On a trail whose autopilot is on with `limits.marketing.approve`, a draft inside those limits is approved at once as `autopilot (authorized by <email>)` and goes out at its timing; one outside them waits for a person.
 
 
       Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
@@ -315,8 +315,8 @@
       whose audience does not fit what is left of today''s cap is refused (`409`).
 
 
-      Approving is a person''s call. Only a dashboard session or a device-auth CLI session can approve — ops keys, project admin keys, agents and autopilot are refused with `403`. This operation is not
-      exposed as an MCP tool.
+      Through this endpoint, approving is a person''s call. Only a dashboard session or a device-auth CLI session can approve — ops keys, project admin keys and agents are refused with `403`. This operation is not
+      exposed as an MCP tool. Autopilot approves a draft only on a trail where a person turned marketing approval on (`autopilot.limits.marketing.approve`), never through this endpoint: it acts when the draft is submitted, and the asset''s `approvedBy` then reads `autopilot (authorized by <email>)`.
 
 
       Served only while the `trail_marketing` flag is on for the project; otherwise `404`.

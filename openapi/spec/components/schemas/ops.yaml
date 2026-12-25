@@ -6162,6 +6162,8 @@ TrailAutopilotLimits:
       minimum: 0
       maximum: 100
       description: Agent runs autopilot may start in all (build, fix and investigation runs).
+    marketing:
+      $ref: "#/TrailAutopilotMarketingLimits"
   required:
     - maxRisk
     - repos
@@ -6169,6 +6171,27 @@ TrailAutopilotLimits:
     - maxFixRounds
     - maxPullBacks
     - maxRuns
+  additionalProperties: false
+TrailAutopilotMarketingLimits:
+  type: object
+  description: Whether, and how far, autopilot approves a trail's marketing drafts. Off unless a person turns it on (`approve` defaults to `false`), so turning autopilot on for the code never starts sending marketing. With it on, a draft submitted for review is approved as `autopilot (authorized by <the person who turned autopilot on>)` when it is inside these limits, and approval is what sends it at its timing. A draft outside them — a channel not listed, an email past `maxRecipients`, copy that still has a placeholder — never pauses autopilot; it stays in review for a person, who is told. The plan's daily email cap, the suppression list and the `marketing.pause_sends` kill switch apply to an autopilot approval exactly as to a person's. Each field omitted keeps its current value.
+  properties:
+    approve:
+      type: boolean
+      description: Whether autopilot approves marketing drafts in a person's place.
+    channels:
+      type: array
+      maxItems: 9
+      items:
+        $ref: "#/TrailMarketingChannel"
+      description: Plan channels autopilot may approve on. Empty = any.
+    maxRecipients:
+      anyOf:
+        - type: integer
+          minimum: 0
+          maximum: 250000
+        - type: "null"
+      description: The most recipients one email autopilot approves may reach, after suppressed addresses are removed. `null` = no limit of its own (the plan's daily cap still applies).
   additionalProperties: false
 TrailAutopilotSettings:
   type: object
@@ -6211,6 +6234,8 @@ TrailAutopilotSettings:
           type: integer
           minimum: 0
           maximum: 100
+        marketing:
+          $ref: "#/TrailAutopilotMarketingLimits"
       additionalProperties: false
   required:
     - enabled

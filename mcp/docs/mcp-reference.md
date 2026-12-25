@@ -2826,6 +2826,10 @@ _Parameters_
 | `autopilot.maxFixRounds` | required | `integer` | Fix rounds per change before autopilot hands the trail over. _(0–10)_ |
 | `autopilot.maxPullBacks` | required | `integer` | Pull-backs of the rollout before autopilot hands the trail over. _(0–10)_ |
 | `autopilot.maxRuns` | required | `integer` | Agent runs autopilot may start in all (build, fix and investigation runs). _(0–100)_ |
+| `autopilot.marketing` | optional | `object` | Whether, and how far, autopilot approves a trail's marketing drafts. Off unless a person turns it on (`approve` defaults to `false`), so turning autopilot on for the code never starts sending marketing. With it on, a draft submitted for review is approved as `autopilot (authorized by <the person who turned autopilot on>)` when it is inside these limits, and approval is what sends it at its timing. A draft outside them — a channel not listed, an email past `maxRecipients`, copy that still has a placeholder — never pauses autopilot; it stays in review for a person, who is told. The plan's daily email cap, the suppression list and the `marketing.pause_sends` kill switch apply to an autopilot approval exactly as to a person's. Each field omitted keeps its current value. |
+| `autopilot.marketing.approve` | optional | `boolean` | Whether autopilot approves marketing drafts in a person's place. |
+| `autopilot.marketing.channels` | optional | `"blog" \| "email" \| "social" \| "ads" \| "landing" \| "community" \| "press" \| "in_app" \| "other"[]` | Plan channels autopilot may approve on. Empty = any. |
+| `autopilot.marketing.maxRecipients` | optional | `any` | The most recipients one email autopilot approves may reach, after suppressed addresses are removed. `null` = no limit of its own (the plan's daily cap still applies). |
 | `intakeMatching` | optional | `boolean` | Whether new and still-open errors, alerts, bugs and feature requests are compared with the project's open trails. A confident match attaches the item to the trail with the evidence; a weak one lands under the trail's possibly related list for its owner to confirm or reject. Matching never creates a trail. _(default `true`)_ |
 | `repos` | optional | `object` | Per-repo overrides keyed by `owner/repo`. An override replaces the project's `checks.required` for changes in that repo; every other gate stays project-wide. |
 
@@ -4089,6 +4093,10 @@ _Parameters_
 | `autopilot.limits.maxFixRounds` | optional | `integer` | — _(0–10)_ |
 | `autopilot.limits.maxPullBacks` | optional | `integer` | — _(0–10)_ |
 | `autopilot.limits.maxRuns` | optional | `integer` | — _(0–100)_ |
+| `autopilot.limits.marketing` | optional | `object` | Whether, and how far, autopilot approves a trail's marketing drafts. Off unless a person turns it on (`approve` defaults to `false`), so turning autopilot on for the code never starts sending marketing. With it on, a draft submitted for review is approved as `autopilot (authorized by <the person who turned autopilot on>)` when it is inside these limits, and approval is what sends it at its timing. A draft outside them — a channel not listed, an email past `maxRecipients`, copy that still has a placeholder — never pauses autopilot; it stays in review for a person, who is told. The plan's daily email cap, the suppression list and the `marketing.pause_sends` kill switch apply to an autopilot approval exactly as to a person's. Each field omitted keeps its current value. |
+| `autopilot.limits.marketing.approve` | optional | `boolean` | Whether autopilot approves marketing drafts in a person's place. |
+| `autopilot.limits.marketing.channels` | optional | `"blog" \| "email" \| "social" \| "ads" \| "landing" \| "community" \| "press" \| "in_app" \| "other"[]` | Plan channels autopilot may approve on. Empty = any. |
+| `autopilot.limits.marketing.maxRecipients` | optional | `any` | The most recipients one email autopilot approves may reach, after suppressed addresses are removed. `null` = no limit of its own (the plan's daily cap still applies). |
 | `listToken` | optional | `string` | REQUIRED. The `listToken` returned by the most recent `trails_list` call. It proves you listed existing trails and confirmed this one doesn't already exist before creating it. Call `trails_list` first if you don't have a fresh token. |
 
 _Errors_ — beyond the [common errors](#errors):
@@ -4575,6 +4583,10 @@ _Parameters_
 | `autopilot.limits.maxFixRounds` | optional | `integer` | — _(0–10)_ |
 | `autopilot.limits.maxPullBacks` | optional | `integer` | — _(0–10)_ |
 | `autopilot.limits.maxRuns` | optional | `integer` | — _(0–100)_ |
+| `autopilot.limits.marketing` | optional | `object` | Whether, and how far, autopilot approves a trail's marketing drafts. Off unless a person turns it on (`approve` defaults to `false`), so turning autopilot on for the code never starts sending marketing. With it on, a draft submitted for review is approved as `autopilot (authorized by <the person who turned autopilot on>)` when it is inside these limits, and approval is what sends it at its timing. A draft outside them — a channel not listed, an email past `maxRecipients`, copy that still has a placeholder — never pauses autopilot; it stays in review for a person, who is told. The plan's daily email cap, the suppression list and the `marketing.pause_sends` kill switch apply to an autopilot approval exactly as to a person's. Each field omitted keeps its current value. |
+| `autopilot.limits.marketing.approve` | optional | `boolean` | Whether autopilot approves marketing drafts in a person's place. |
+| `autopilot.limits.marketing.channels` | optional | `"blog" \| "email" \| "social" \| "ads" \| "landing" \| "community" \| "press" \| "in_app" \| "other"[]` | Plan channels autopilot may approve on. Empty = any. |
+| `autopilot.limits.marketing.maxRecipients` | optional | `any` | The most recipients one email autopilot approves may reach, after suppressed addresses are removed. `null` = no limit of its own (the plan's daily cap still applies). |
 
 _Errors_ — beyond the [common errors](#errors):
 
@@ -4925,7 +4937,7 @@ _Errors_ — beyond the [common errors](#errors):
 
 **Draft a marketing asset**
 
-Draft an email, post or ad for one of the trail's marketing channels. The channel decides the kind: `email` makes an email, `ads` an ad, every other channel a post. The draft goes nowhere until it is submitted and a person approves it.
+Draft an email, post or ad for one of the trail's marketing channels. The channel decides the kind: `email` makes an email, `ads` an ad, every other channel a post. The draft goes nowhere until it is submitted and approved: by a person, or by autopilot on a trail where a person turned marketing approval on.
 
 Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
 
@@ -5155,7 +5167,7 @@ _Errors_ — beyond the [common errors](#errors):
 
 **Submit a marketing asset for review**
 
-Move a draft to `in_review`, where a person approves it or asks for changes.
+Move a draft to `in_review`, where a person approves it or asks for changes. On a trail whose autopilot is on with `limits.marketing.approve`, a draft inside those limits is approved at once as `autopilot (authorized by <email>)` and goes out at its timing; one outside them waits for a person.
 
 Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
 

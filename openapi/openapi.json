@@ -14903,7 +14903,7 @@
       "post": {
         "operationId": "createTrailMarketingAsset",
         "summary": "Draft a marketing asset",
-        "description": "Draft an email, post or ad for one of the trail's marketing channels. The channel decides the kind: `email` makes an email, `ads` an ad, every other channel a post. The draft goes nowhere until it is submitted and a person approves it.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nSafe for the restricted ops key.\n\n**Use case:** An agent drafts the launch email for the trail's members from the plan's marketing block.",
+        "description": "Draft an email, post or ad for one of the trail's marketing channels. The channel decides the kind: `email` makes an email, `ads` an ad, every other channel a post. The draft goes nowhere until it is submitted and approved: by a person, or by autopilot on a trail where a person turned marketing approval on.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nSafe for the restricted ops key.\n\n**Use case:** An agent drafts the launch email for the trail's members from the plan's marketing block.",
         "tags": [
           "Marketing"
         ],
@@ -15117,7 +15117,7 @@
       "post": {
         "operationId": "submitTrailMarketingAsset",
         "summary": "Submit a marketing asset for review",
-        "description": "Move a draft to `in_review`, where a person approves it or asks for changes.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nSafe for the restricted ops key.\n\n**Use case:** The agent finished the launch email; hand it to the trail's lead.",
+        "description": "Move a draft to `in_review`, where a person approves it or asks for changes. On a trail whose autopilot is on with `limits.marketing.approve`, a draft inside those limits is approved at once as `autopilot (authorized by <email>)` and goes out at its timing; one outside them waits for a person.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nSafe for the restricted ops key.\n\n**Use case:** The agent finished the launch email; hand it to the trail's lead.",
         "tags": [
           "Marketing"
         ],
@@ -15254,7 +15254,7 @@
       "post": {
         "operationId": "approveTrailMarketingAsset",
         "summary": "Approve a marketing asset",
-        "description": "Approve an asset in review. Every link in its body is tagged with `utm_source`, `utm_medium`, `utm_campaign=trail-<n>` and `utm_content=<asset id>`, so signups are credited to it. An email whose audience does not fit what is left of today's cap is refused (`409`).\n\nApproving is a person's call. Only a dashboard session or a device-auth CLI session can approve — ops keys, project admin keys, agents and autopilot are refused with `403`. This operation is not exposed as an MCP tool.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nNot open to the restricted ops key.\n\n**Use case:** The trail's lead read the preview and approves the launch email.",
+        "description": "Approve an asset in review. Every link in its body is tagged with `utm_source`, `utm_medium`, `utm_campaign=trail-<n>` and `utm_content=<asset id>`, so signups are credited to it. An email whose audience does not fit what is left of today's cap is refused (`409`).\n\nThrough this endpoint, approving is a person's call. Only a dashboard session or a device-auth CLI session can approve — ops keys, project admin keys and agents are refused with `403`. This operation is not exposed as an MCP tool. Autopilot approves a draft only on a trail where a person turned marketing approval on (`autopilot.limits.marketing.approve`), never through this endpoint: it acts when the draft is submitted, and the asset's `approvedBy` then reads `autopilot (authorized by <email>)`.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nNot open to the restricted ops key.\n\n**Use case:** The trail's lead read the preview and approves the launch email.",
         "tags": [
           "Marketing"
         ],
@@ -36557,6 +36557,53 @@
         ],
         "additionalProperties": false
       },
+      "TrailMarketingChannel": {
+        "type": "string",
+        "enum": [
+          "blog",
+          "email",
+          "social",
+          "ads",
+          "landing",
+          "community",
+          "press",
+          "in_app",
+          "other"
+        ],
+        "description": "Where a marketing action on a trail's plan happens."
+      },
+      "TrailAutopilotMarketingLimits": {
+        "type": "object",
+        "description": "Whether, and how far, autopilot approves a trail's marketing drafts. Off unless a person turns it on (`approve` defaults to `false`), so turning autopilot on for the code never starts sending marketing. With it on, a draft submitted for review is approved as `autopilot (authorized by <the person who turned autopilot on>)` when it is inside these limits, and approval is what sends it at its timing. A draft outside them — a channel not listed, an email past `maxRecipients`, copy that still has a placeholder — never pauses autopilot; it stays in review for a person, who is told. The plan's daily email cap, the suppression list and the `marketing.pause_sends` kill switch apply to an autopilot approval exactly as to a person's. Each field omitted keeps its current value.",
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "description": "Whether autopilot approves marketing drafts in a person's place."
+          },
+          "channels": {
+            "type": "array",
+            "maxItems": 9,
+            "items": {
+              "$ref": "#/components/schemas/TrailMarketingChannel"
+            },
+            "description": "Plan channels autopilot may approve on. Empty = any."
+          },
+          "maxRecipients": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 250000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most recipients one email autopilot approves may reach, after suppressed addresses are removed. `null` = no limit of its own (the plan's daily cap still applies)."
+          }
+        },
+        "additionalProperties": false
+      },
       "TrailAutopilotLimits": {
         "type": "object",
         "description": "What autopilot may do and spend on one trail. Crossing any one pauses it at a safe point and hands the trail to its owner. The project's defaults live in `trail-gates` `autopilot`.",
@@ -36609,6 +36656,9 @@
             "minimum": 0,
             "maximum": 100,
             "description": "Agent runs autopilot may start in all (build, fix and investigation runs)."
+          },
+          "marketing": {
+            "$ref": "#/components/schemas/TrailAutopilotMarketingLimits"
           }
         },
         "required": [
@@ -37351,21 +37401,6 @@
           "items"
         ],
         "additionalProperties": false
-      },
-      "TrailMarketingChannel": {
-        "type": "string",
-        "enum": [
-          "blog",
-          "email",
-          "social",
-          "ads",
-          "landing",
-          "community",
-          "press",
-          "in_app",
-          "other"
-        ],
-        "description": "Where a marketing action on a trail's plan happens."
       },
       "TrailPlanMarketing": {
         "type": "object",
@@ -39638,6 +39673,9 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 100
+              },
+              "marketing": {
+                "$ref": "#/components/schemas/TrailAutopilotMarketingLimits"
               }
             },
             "additionalProperties": false

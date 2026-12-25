@@ -7200,6 +7200,29 @@ export type TrailRollout = {
 };
 
 /**
+ * Where a marketing action on a trail's plan happens.
+ */
+export type TrailMarketingChannel = 'blog' | 'email' | 'social' | 'ads' | 'landing' | 'community' | 'press' | 'in_app' | 'other';
+
+/**
+ * Whether, and how far, autopilot approves a trail's marketing drafts. Off unless a person turns it on (`approve` defaults to `false`), so turning autopilot on for the code never starts sending marketing. With it on, a draft submitted for review is approved as `autopilot (authorized by <the person who turned autopilot on>)` when it is inside these limits, and approval is what sends it at its timing. A draft outside them — a channel not listed, an email past `maxRecipients`, copy that still has a placeholder — never pauses autopilot; it stays in review for a person, who is told. The plan's daily email cap, the suppression list and the `marketing.pause_sends` kill switch apply to an autopilot approval exactly as to a person's. Each field omitted keeps its current value.
+ */
+export type TrailAutopilotMarketingLimits = {
+    /**
+     * Whether autopilot approves marketing drafts in a person's place.
+     */
+    approve?: boolean;
+    /**
+     * Plan channels autopilot may approve on. Empty = any.
+     */
+    channels?: Array<TrailMarketingChannel>;
+    /**
+     * The most recipients one email autopilot approves may reach, after suppressed addresses are removed. `null` = no limit of its own (the plan's daily cap still applies).
+     */
+    maxRecipients?: number | null;
+};
+
+/**
  * What autopilot may do and spend on one trail. Crossing any one pauses it at a safe point and hands the trail to its owner. The project's defaults live in `trail-gates` `autopilot`.
  */
 export type TrailAutopilotLimits = {
@@ -7227,6 +7250,7 @@ export type TrailAutopilotLimits = {
      * Agent runs autopilot may start in all (build, fix and investigation runs).
      */
     maxRuns: number;
+    marketing?: TrailAutopilotMarketingLimits;
 };
 
 /**
@@ -7582,11 +7606,6 @@ export type TrailPlanBreakdown = {
      */
     items: Array<TrailPlanItem>;
 };
-
-/**
- * Where a marketing action on a trail's plan happens.
- */
-export type TrailMarketingChannel = 'blog' | 'email' | 'social' | 'ads' | 'landing' | 'community' | 'press' | 'in_app' | 'other';
 
 /**
  * The plan's marketing strategy — tracked, never executed. Every channel is also a breakdown item of the same title with `workKind` `marketing`, so it has an owner, a status and a place on the timeline.
@@ -8576,6 +8595,7 @@ export type TrailAutopilotSettings = {
         maxFixRounds?: number;
         maxPullBacks?: number;
         maxRuns?: number;
+        marketing?: TrailAutopilotMarketingLimits;
     };
 };
 
