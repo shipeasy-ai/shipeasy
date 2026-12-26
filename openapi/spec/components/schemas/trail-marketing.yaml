@@ -63,7 +63,7 @@ TrailMarketingAssetContent:
   description: |-
     The asset's content, typed by kind:
     - `email` — `subject`, `html` and/or `text`.
-    - `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
+    - `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); a `target` of `zernio:<platform>:<account id>` makes it a post on a connected social account, published through the project's publisher on delivery; any other post is a hand-off a person marks posted.
     - `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description.
   properties:
     subject:
@@ -93,7 +93,7 @@ TrailMarketingAssetContent:
     target:
       type: string
       maxLength: 200
-      description: Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; a subreddit or an account name for a hand-off.
+      description: Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; `zernio:<platform>:<account id>` for a post published on a connected social account (take the exact value from `trails marketing publisher-accounts`); a subreddit or an account name for a hand-off.
     variants:
       type: array
       minItems: 1
@@ -191,7 +191,7 @@ TrailMarketingAsset:
       anyOf:
         - type: string
         - type: "null"
-      description: The live post's URL, recorded when a person marks a post delivered.
+      description: The live post's URL — recorded when a person marks a post delivered, or by the send for a Slack post and a post published on a connected social account.
     campaignUrl:
       anyOf:
         - type: string
@@ -202,6 +202,11 @@ TrailMarketingAsset:
         - type: string
         - type: "null"
       description: The budget a person actually set on the ad campaign, recorded with *Mark as launched*. It can differ from the planned `content.budget`.
+    failureReason:
+      anyOf:
+        - type: string
+        - type: "null"
+      description: 'Why a post that was sent for the project did not go out — a short reason word and, where the sender gave them, its own words after a colon, e.g. `duplicate_post: Same content went to this account today`. Null unless the asset is `failed` and its sender recorded a reason.'
     deliverable:
       type: object
       description: Whether the timing gate would let the asset go out now.
@@ -242,6 +247,7 @@ TrailMarketingAsset:
     - postUrl
     - campaignUrl
     - launchedBudget
+    - failureReason
     - deliverable
     - createdAt
     - updatedAt
@@ -535,26 +541,26 @@ TrailMarketingPreview:
           properties:
             provider:
               type: string
-              enum: [slack]
-              description: The integration the post is published through.
+              enum: [slack, zernio]
+              description: What publishes the post — the project's Slack connector, or its connected social publisher (`zernio`).
             connected:
               type: boolean
-              description: Whether the project has an authorised Slack connector to post through. A Slack post cannot be approved without one.
+              description: Whether the project has what the post is published through — an authorised Slack connector, or a connected publisher. The post cannot be approved without it.
             workspace:
               anyOf:
                 - type: string
                 - type: "null"
-              description: The Slack workspace the post lands in.
+              description: The Slack workspace the post lands in; for a publisher post, the platform (`LinkedIn`).
             channel:
               anyOf:
                 - type: string
                 - type: "null"
-              description: The channel it lands in (`#name`, or the id when the name is unknown). `null` when no channel resolves.
+              description: The channel it lands in (`#name`, or the id when the name is unknown), `null` when no channel resolves; for a publisher post, the account's name.
             channelId:
               anyOf:
                 - type: string
                 - type: "null"
-              description: The channel's Slack id, when known.
+              description: The channel's Slack id, when known; for a publisher post, the account's id at the publisher.
           required:
             - provider
             - connected
@@ -563,7 +569,7 @@ TrailMarketingPreview:
             - channelId
           additionalProperties: false
         - type: "null"
-      description: Slack posts only — the workspace and channel the post is published to. `null` (or absent) for emails, ads and hand-off posts.
+      description: Posts sent for the project only — where the post is published, a Slack workspace and channel or a publisher's platform and account. `null` (or absent) for emails, ads and hand-off posts.
   required:
     - asset
     - subject
@@ -993,4 +999,100 @@ ListTrailMarketingMediaResponse:
         $ref: "#/TrailMarketingMedia"
   required:
     - data
+  additionalProperties: false
+TrailMarketingPublisher:
+  type: object
+  description: The project's social publisher — Zernio, connected with the project's own API key, so a trail's post goes out on the project's own social accounts. The key is never returned.
+  properties:
+    provider:
+      type: string
+      description: The publisher. `zernio`.
+    connected:
+      type: boolean
+      description: Whether a key is connected. `false` — a post aimed at a social account cannot be approved until a person connects one under Settings → Trails.
+    keyHint:
+      type:
+        - string
+        - "null"
+      description: The last four characters of the connected key, to tell which key it is.
+    connectedBy:
+      type:
+        - string
+        - "null"
+      description: The person who connected the key.
+    connectedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+  required:
+    - provider
+    - connected
+    - keyHint
+    - connectedBy
+    - connectedAt
+  additionalProperties: false
+ConnectMarketingPublisherRequest:
+  type: object
+  description: Body for `PUT /api/admin/marketing-publisher`.
+  properties:
+    apiKey:
+      type: string
+      minLength: 8
+      maxLength: 400
+      writeOnly: true
+      description: The project's Zernio API key. Checked against Zernio before it is stored; stored encrypted; never returned.
+  required:
+    - apiKey
+  additionalProperties: false
+TrailMarketingPublisherAccount:
+  type: object
+  description: A social account the connected publisher can post to.
+  properties:
+    id:
+      type: string
+      description: The publisher's id for the account.
+    platform:
+      type: string
+      description: The publisher's name for the platform, e.g. `linkedin`, `twitter`, `bluesky`.
+    platformLabel:
+      type: string
+      description: The platform as people write it, e.g. `LinkedIn`, `X`.
+    name:
+      type: string
+      description: The account's display name or handle.
+    target:
+      type: string
+      description: The value to put in a post's `content.target` so it is published on this account — `zernio:<platform>:<account id>|<name>`.
+    postable:
+      type: boolean
+      description: Whether a post can go to it now. `false` — the account is disconnected, parked, switched off, or asks to be reconnected in Zernio.
+    blocked:
+      anyOf:
+        - type: string
+          enum:
+            - disconnected
+            - parked
+            - needs_reconnection
+            - disabled
+        - type: "null"
+      description: Why it cannot be posted to, when `postable` is false.
+  required:
+    - id
+    - platform
+    - platformLabel
+    - name
+    - target
+    - postable
+    - blocked
+  additionalProperties: false
+ListMarketingPublisherAccountsResponse:
+  type: object
+  properties:
+    accounts:
+      type: array
+      items:
+        $ref: "#/TrailMarketingPublisherAccount"
+  required:
+    - accounts
   additionalProperties: false

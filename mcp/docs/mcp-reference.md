@@ -53,6 +53,7 @@ All error codes:
 | `GENERATOR_NOT_CONNECTED` | The project has no media generator connected, or the connected key is no longer accepted — a person connects Higgsfield under Settings → Trails. |
 | `GENERATOR_BALANCE` | The project's balance at the media generator is too low for the request — a person adds funds there. |
 | `SPEND_LIMIT` | The request would cost more than the project allows — past its limit for one generation, or past what is left of its limit for the day (resets 00:00 UTC). A person changes either under Settings → Trails. |
+| `PUBLISHER_NOT_CONNECTED` | The project has no social publisher connected, or the connected key is no longer accepted — a person connects Zernio under Settings → Trails. |
 
 Hand-written tools (`projects_upsert` and auth) layer the `.shipeasy` bind or the device-auth flow on top of the admin API rather than being plain spec calls, so they don't use this envelope. All filesystem / AST tooling (project detection, i18n source scanners / codemods / loader install) now lives in the `shipeasy` CLI, not this MCP server.
 
@@ -5050,8 +5051,11 @@ person, or by autopilot on a trail where a person turned that on
 link is UTM-tagged on approve
 so signups are credited to the asset; an approved asset waits in
 `scheduled` until its timing (at release, at full rollout, after the goal,
-or a milestone) arrives. Emails are sent by the platform; posts and ads
-are handed off to a person who records the URL.
+or a milestone) arrives. Emails are sent by the platform. A post aimed at
+the project's Slack, or at an account of its connected social publisher
+(`publisher-accounts` lists them, each with the `target` to write), is
+published by the platform too, and the live link is recorded. Every other
+post, and every ad, is handed off to a person who records the URL.
 
 #### `trails_marketing_cancel`
 
@@ -5099,14 +5103,14 @@ _Parameters_
 | `timing` | optional | `string` | When it may go out — `before_release` (the default), `at_release`, `at_full_rollout`, `after_goal`, or a milestone's name. _(length 1–120)_ |
 | `content` | required | `object` | The asset's content, typed by kind:
 - `email` — `subject`, `html` and/or `text`.
-- `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
+- `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); a `target` of `zernio:<platform>:<account id>` makes it a post on a connected social account, published through the project's publisher on delivery; any other post is a hand-off a person marks posted.
 - `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description. |
 | `content.subject` | optional | `string` | Email subject line. _(length 0–200)_ |
 | `content.html` | optional | `string` | Email HTML body. _(length 0–200000)_ |
 | `content.text` | optional | `string` | Email plain-text body. _(length 0–100000)_ |
 | `content.body` | optional | `string` | The post's text. _(length 0–40000)_ |
 | `content.media` | optional | `string[]` | Image or video URLs the post or the ad carries. Each must be a public https URL the platform it goes out on can fetch — a `TrailMarketingMedia.url` (`trails marketing-media upload`) is one. |
-| `content.target` | optional | `string` | Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; a subreddit or an account name for a hand-off. _(length 0–200)_ |
+| `content.target` | optional | `string` | Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; `zernio:<platform>:<account id>` for a post published on a connected social account (take the exact value from `trails marketing publisher-accounts`); a subreddit or an account name for a hand-off. _(length 0–200)_ |
 | `content.variants` | optional | `object[]` | The ad's copy variants. |
 | `content.platform` | optional | `string` | The ad platform (Google, Meta, LinkedIn, …). _(length 0–100)_ |
 | `content.budget` | optional | `string` | The ad's budget, as the person launching it will read it (`$500 over 2 weeks`). _(length 0–100)_ |
@@ -5436,6 +5440,47 @@ _Errors_ — beyond the [common errors](#errors):
 
 - `NOT_FOUND` — The resource does not exist or is not visible to the caller.
 
+#### `trails_marketing_publisher`
+
+**Get the project's social publisher**
+
+Whether the project has a social publisher connected, so a post can be published on its own social accounts. Never the key.
+
+Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+Safe for the restricted ops key.
+
+**Use case:** Before drafting a LinkedIn post, check the project can publish it itself or whether it will be a hand-off.
+
+_Parameters_
+
+_No parameters._
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+
+#### `trails_marketing_publisher_accounts`
+
+**List the social accounts a post can be published on**
+
+The accounts the project's connected publisher reaches, read from Zernio on each call. Put an account's `target` in a post's `content.target` and the post is published there when it is delivered, instead of being handed to a person. An account that is not `postable` is listed with why.
+
+Served only while the `trail_marketing` flag is on for the project; otherwise `404`. `409 PUBLISHER_NOT_CONNECTED` when no key is connected or Zernio no longer accepts it.
+
+Safe for the restricted ops key.
+
+**Use case:** The drafting agent picks the project's LinkedIn page as the target of the launch post.
+
+_Parameters_
+
+_No parameters._
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+- `PUBLISHER_NOT_CONNECTED` — The project has no social publisher connected, or the connected key is no longer accepted — a person connects Zernio under Settings → Trails.
+
 #### `trails_marketing_request_changes`
 
 **Ask for changes to a marketing asset**
@@ -5532,14 +5577,14 @@ _Parameters_
 | `timing` | optional | `string` | When it may go out. _(length 1–120)_ |
 | `content` | optional | `object` | The asset's content, typed by kind:
 - `email` — `subject`, `html` and/or `text`.
-- `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
+- `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); a `target` of `zernio:<platform>:<account id>` makes it a post on a connected social account, published through the project's publisher on delivery; any other post is a hand-off a person marks posted.
 - `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description. |
 | `content.subject` | optional | `string` | Email subject line. _(length 0–200)_ |
 | `content.html` | optional | `string` | Email HTML body. _(length 0–200000)_ |
 | `content.text` | optional | `string` | Email plain-text body. _(length 0–100000)_ |
 | `content.body` | optional | `string` | The post's text. _(length 0–40000)_ |
 | `content.media` | optional | `string[]` | Image or video URLs the post or the ad carries. Each must be a public https URL the platform it goes out on can fetch — a `TrailMarketingMedia.url` (`trails marketing-media upload`) is one. |
-| `content.target` | optional | `string` | Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; a subreddit or an account name for a hand-off. _(length 0–200)_ |
+| `content.target` | optional | `string` | Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; `zernio:<platform>:<account id>` for a post published on a connected social account (take the exact value from `trails marketing publisher-accounts`); a subreddit or an account name for a hand-off. _(length 0–200)_ |
 | `content.variants` | optional | `object[]` | The ad's copy variants. |
 | `content.platform` | optional | `string` | The ad platform (Google, Meta, LinkedIn, …). _(length 0–100)_ |
 | `content.budget` | optional | `string` | The ad's budget, as the person launching it will read it (`$500 over 2 weeks`). _(length 0–100)_ |

@@ -155,7 +155,7 @@
     {
       "name": "Marketing",
       "parent": "Trails",
-      "description": "The emails, posts and ads a trail's marketing channels deliver. Each is a\ndraft until it is submitted, and goes out only once it is approved — by a\nperson, or by autopilot on a trail where a person turned that on\n(`autopilot.limits.marketing.approve`); never by an agent or a key. Every\nlink is UTM-tagged on approve\nso signups are credited to the asset; an approved asset waits in\n`scheduled` until its timing (at release, at full rollout, after the goal,\nor a milestone) arrives. Emails are sent by the platform; posts and ads\nare handed off to a person who records the URL."
+      "description": "The emails, posts and ads a trail's marketing channels deliver. Each is a\ndraft until it is submitted, and goes out only once it is approved — by a\nperson, or by autopilot on a trail where a person turned that on\n(`autopilot.limits.marketing.approve`); never by an agent or a key. Every\nlink is UTM-tagged on approve\nso signups are credited to the asset; an approved asset waits in\n`scheduled` until its timing (at release, at full rollout, after the goal,\nor a milestone) arrives. Emails are sent by the platform. A post aimed at\nthe project's Slack, or at an account of its connected social publisher\n(`publisher-accounts` lists them, each with the `target` to write), is\npublished by the platform too, and the live link is recorded. Every other\npost, and every ad, is handed off to a person who records the URL."
     },
     {
       "name": "Marketing lists",
@@ -16500,6 +16500,218 @@
         }
       }
     },
+    "/api/admin/marketing-publisher": {
+      "get": {
+        "operationId": "getMarketingPublisher",
+        "summary": "Get the project's social publisher",
+        "description": "Whether the project has a social publisher connected, so a post can be published on its own social accounts. Never the key.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nSafe for the restricted ops key.\n\n**Use case:** Before drafting a LinkedIn post, check the project can publish it itself or whether it will be a hand-off.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The publisher",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrailMarketingPublisher"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "x-error-codes": [
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "NOT_FOUND"
+        ],
+        "x-cli": {
+          "name": "publisher"
+        }
+      },
+      "put": {
+        "operationId": "connectMarketingPublisher",
+        "summary": "Connect the project's social publisher",
+        "description": "Connect the project's own Zernio API key. The key is checked against Zernio first and refused if Zernio does not accept it. A person's, from the dashboard: it decides which accounts a trail may post on.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nNot open to the restricted ops key.\n\n**Use case:** The founder connects LinkedIn and X in Zernio, then pastes the Zernio API key here so approved posts go out on their own.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectMarketingPublisherRequest"
+              },
+              "examples": {
+                "connect": {
+                  "summary": "Connect a key",
+                  "value": {
+                    "apiKey": "zk_live_example_key"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The publisher, connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrailMarketingPublisher"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        },
+        "x-error-codes": [
+          "BAD_REQUEST",
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "NOT_FOUND",
+          "VALIDATION"
+        ],
+        "x-cli": {
+          "name": "connect-publisher",
+          "hidden": true
+        }
+      }
+    },
+    "/api/admin/marketing-publisher/archive": {
+      "post": {
+        "operationId": "archiveMarketingPublisher",
+        "summary": "Disconnect the project's social publisher",
+        "description": "Erase the connected key. A post aimed at a social account can no longer be approved, and one already approved fails when its turn comes instead of going out. A post Zernio has already accepted still publishes there; its link is no longer read back.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nNot open to the restricted ops key.\n\n**Use case:** The key was pasted into a chat by mistake; disconnect it here, then revoke it at Zernio.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The publisher, disconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrailMarketingPublisher"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "x-error-codes": [
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "NOT_FOUND"
+        ],
+        "x-cli": {
+          "name": "archive-publisher",
+          "hidden": true
+        }
+      }
+    },
+    "/api/admin/marketing-publisher/accounts": {
+      "get": {
+        "operationId": "listMarketingPublisherAccounts",
+        "summary": "List the social accounts a post can be published on",
+        "description": "The accounts the project's connected publisher reaches, read from Zernio on each call. Put an account's `target` in a post's `content.target` and the post is published there when it is delivered, instead of being handed to a person. An account that is not `postable` is listed with why.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`. `409 PUBLISHER_NOT_CONNECTED` when no key is connected or Zernio no longer accepts it.\n\nSafe for the restricted ops key.\n\n**Use case:** The drafting agent picks the project's LinkedIn page as the target of the launch post.",
+        "tags": [
+          "Marketing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The accounts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMarketingPublisherAccountsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "502": {
+            "$ref": "#/components/responses/BadGateway"
+          }
+        },
+        "x-error-codes": [
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "NOT_FOUND",
+          "PUBLISHER_NOT_CONNECTED"
+        ],
+        "x-cli": {
+          "name": "publisher-accounts"
+        }
+      }
+    },
     "/api/admin/marketing-lists": {
       "get": {
         "operationId": "listMarketingLists",
@@ -22961,7 +23173,8 @@
           "AGENT_NOT_CONNECTED",
           "GENERATOR_NOT_CONNECTED",
           "GENERATOR_BALANCE",
-          "SPEND_LIMIT"
+          "SPEND_LIMIT",
+          "PUBLISHER_NOT_CONNECTED"
         ],
         "x-enum-descriptions": {
           "BAD_REQUEST": "Malformed request (bad JSON, missing project scope).",
@@ -22991,7 +23204,8 @@
           "AGENT_NOT_CONNECTED": "The named AI agent type has no connected trigger connector in this project — list the available agents (`ops agents list` / `GET /api/admin/agent-profiles`) and use one of those, or connect the agent under Settings → Triggers.",
           "GENERATOR_NOT_CONNECTED": "The project has no media generator connected, or the connected key is no longer accepted — a person connects Higgsfield under Settings → Trails.",
           "GENERATOR_BALANCE": "The project's balance at the media generator is too low for the request — a person adds funds there.",
-          "SPEND_LIMIT": "The request would cost more than the project allows — past its limit for one generation, or past what is left of its limit for the day (resets 00:00 UTC). A person changes either under Settings → Trails."
+          "SPEND_LIMIT": "The request would cost more than the project allows — past its limit for one generation, or past what is left of its limit for the day (resets 00:00 UTC). A person changes either under Settings → Trails.",
+          "PUBLISHER_NOT_CONNECTED": "The project has no social publisher connected, or the connected key is no longer accepted — a person connects Zernio under Settings → Trails."
         }
       },
       "Error": {
@@ -42682,7 +42896,7 @@
       },
       "TrailMarketingAssetContent": {
         "type": "object",
-        "description": "The asset's content, typed by kind:\n- `email` — `subject`, `html` and/or `text`.\n- `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.\n- `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description.",
+        "description": "The asset's content, typed by kind:\n- `email` — `subject`, `html` and/or `text`.\n- `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); a `target` of `zernio:<platform>:<account id>` makes it a post on a connected social account, published through the project's publisher on delivery; any other post is a hand-off a person marks posted.\n- `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description.",
         "properties": {
           "subject": {
             "type": "string",
@@ -42717,7 +42931,7 @@
           "target": {
             "type": "string",
             "maxLength": 200,
-            "description": "Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; a subreddit or an account name for a hand-off."
+            "description": "Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; `zernio:<platform>:<account id>` for a post published on a connected social account (take the exact value from `trails marketing publisher-accounts`); a subreddit or an account name for a hand-off."
           },
           "variants": {
             "type": "array",
@@ -42917,7 +43131,7 @@
                 "type": "null"
               }
             ],
-            "description": "The live post's URL, recorded when a person marks a post delivered."
+            "description": "The live post's URL — recorded when a person marks a post delivered, or by the send for a Slack post and a post published on a connected social account."
           },
           "campaignUrl": {
             "anyOf": [
@@ -42940,6 +43154,17 @@
               }
             ],
             "description": "The budget a person actually set on the ad campaign, recorded with *Mark as launched*. It can differ from the planned `content.budget`."
+          },
+          "failureReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a post that was sent for the project did not go out — a short reason word and, where the sender gave them, its own words after a colon, e.g. `duplicate_post: Same content went to this account today`. Null unless the asset is `failed` and its sender recorded a reason."
           },
           "deliverable": {
             "type": "object",
@@ -42994,6 +43219,7 @@
           "postUrl",
           "campaignUrl",
           "launchedBudget",
+          "failureReason",
           "deliverable",
           "createdAt",
           "updatedAt"
@@ -43229,13 +43455,14 @@
                   "provider": {
                     "type": "string",
                     "enum": [
-                      "slack"
+                      "slack",
+                      "zernio"
                     ],
-                    "description": "The integration the post is published through."
+                    "description": "What publishes the post — the project's Slack connector, or its connected social publisher (`zernio`)."
                   },
                   "connected": {
                     "type": "boolean",
-                    "description": "Whether the project has an authorised Slack connector to post through. A Slack post cannot be approved without one."
+                    "description": "Whether the project has what the post is published through — an authorised Slack connector, or a connected publisher. The post cannot be approved without it."
                   },
                   "workspace": {
                     "anyOf": [
@@ -43246,7 +43473,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "The Slack workspace the post lands in."
+                    "description": "The Slack workspace the post lands in; for a publisher post, the platform (`LinkedIn`)."
                   },
                   "channel": {
                     "anyOf": [
@@ -43257,7 +43484,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "The channel it lands in (`#name`, or the id when the name is unknown). `null` when no channel resolves."
+                    "description": "The channel it lands in (`#name`, or the id when the name is unknown), `null` when no channel resolves; for a publisher post, the account's name."
                   },
                   "channelId": {
                     "anyOf": [
@@ -43268,7 +43495,7 @@
                         "type": "null"
                       }
                     ],
-                    "description": "The channel's Slack id, when known."
+                    "description": "The channel's Slack id, when known; for a publisher post, the account's id at the publisher."
                   }
                 },
                 "required": [
@@ -43284,7 +43511,7 @@
                 "type": "null"
               }
             ],
-            "description": "Slack posts only — the workspace and channel the post is published to. `null` (or absent) for emails, ads and hand-off posts."
+            "description": "Posts sent for the project only — where the post is published, a Slack workspace and channel or a publisher's platform and account. `null` (or absent) for emails, ads and hand-off posts."
           }
         },
         "required": [
@@ -43876,6 +44103,138 @@
             "description": "The most the project's generations may be estimated to cost in one UTC day, in US dollars. Defaults to 20."
           }
         },
+        "additionalProperties": false
+      },
+      "TrailMarketingPublisher": {
+        "type": "object",
+        "description": "The project's social publisher — Zernio, connected with the project's own API key, so a trail's post goes out on the project's own social accounts. The key is never returned.",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "The publisher. `zernio`."
+          },
+          "connected": {
+            "type": "boolean",
+            "description": "Whether a key is connected. `false` — a post aimed at a social account cannot be approved until a person connects one under Settings → Trails."
+          },
+          "keyHint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last four characters of the connected key, to tell which key it is."
+          },
+          "connectedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The person who connected the key."
+          },
+          "connectedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "provider",
+          "connected",
+          "keyHint",
+          "connectedBy",
+          "connectedAt"
+        ],
+        "additionalProperties": false
+      },
+      "ConnectMarketingPublisherRequest": {
+        "type": "object",
+        "description": "Body for `PUT /api/admin/marketing-publisher`.",
+        "properties": {
+          "apiKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 400,
+            "writeOnly": true,
+            "description": "The project's Zernio API key. Checked against Zernio before it is stored; stored encrypted; never returned."
+          }
+        },
+        "required": [
+          "apiKey"
+        ],
+        "additionalProperties": false
+      },
+      "TrailMarketingPublisherAccount": {
+        "type": "object",
+        "description": "A social account the connected publisher can post to.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The publisher's id for the account."
+          },
+          "platform": {
+            "type": "string",
+            "description": "The publisher's name for the platform, e.g. `linkedin`, `twitter`, `bluesky`."
+          },
+          "platformLabel": {
+            "type": "string",
+            "description": "The platform as people write it, e.g. `LinkedIn`, `X`."
+          },
+          "name": {
+            "type": "string",
+            "description": "The account's display name or handle."
+          },
+          "target": {
+            "type": "string",
+            "description": "The value to put in a post's `content.target` so it is published on this account — `zernio:<platform>:<account id>|<name>`."
+          },
+          "postable": {
+            "type": "boolean",
+            "description": "Whether a post can go to it now. `false` — the account is disconnected, parked, switched off, or asks to be reconnected in Zernio."
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "disconnected",
+                  "parked",
+                  "needs_reconnection",
+                  "disabled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it cannot be posted to, when `postable` is false."
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "platformLabel",
+          "name",
+          "target",
+          "postable",
+          "blocked"
+        ],
+        "additionalProperties": false
+      },
+      "ListMarketingPublisherAccountsResponse": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrailMarketingPublisherAccount"
+            }
+          }
+        },
+        "required": [
+          "accounts"
+        ],
         "additionalProperties": false
       },
       "MarketingList": {

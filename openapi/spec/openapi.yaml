@@ -308,8 +308,11 @@ tags:
       link is UTM-tagged on approve
       so signups are credited to the asset; an approved asset waits in
       `scheduled` until its timing (at release, at full rollout, after the goal,
-      or a milestone) arrives. Emails are sent by the platform; posts and ads
-      are handed off to a person who records the URL.
+      or a milestone) arrives. Emails are sent by the platform. A post aimed at
+      the project's Slack, or at an account of its connected social publisher
+      (`publisher-accounts` lists them, each with the `target` to write), is
+      published by the platform too, and the live link is recorded. Every other
+      post, and every ad, is handed off to a person who records the URL.
   - name: Marketing lists
     parent: Trails
     description: |-
@@ -731,6 +734,12 @@ paths:
     $ref: ./paths/trail-marketing.yaml#/~1api~1admin~1marketing-generator
   /api/admin/marketing-generator/archive:
     $ref: ./paths/trail-marketing.yaml#/~1api~1admin~1marketing-generator~1archive
+  /api/admin/marketing-publisher:
+    $ref: ./paths/trail-marketing.yaml#/~1api~1admin~1marketing-publisher
+  /api/admin/marketing-publisher/archive:
+    $ref: ./paths/trail-marketing.yaml#/~1api~1admin~1marketing-publisher~1archive
+  /api/admin/marketing-publisher/accounts:
+    $ref: ./paths/trail-marketing.yaml#/~1api~1admin~1marketing-publisher~1accounts
   /api/admin/marketing-lists:
     $ref: ./paths/trail-marketing.yaml#/~1api~1admin~1marketing-lists
   /api/admin/marketing-lists/{listId}/archive:

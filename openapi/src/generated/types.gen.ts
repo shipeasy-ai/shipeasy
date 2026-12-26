@@ -221,7 +221,7 @@ export type ListGatesResponse = {
 /**
  * Stable, machine-readable error code. Mirrors the `ErrorCode` catalogue in `@shipeasy/core`. Each operation lists the subset it can return under `x-error-codes`.
  */
-export type ErrorCode = 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'PLAN_REQUIRED' | 'NOT_FOUND' | 'ALREADY_EXISTS' | 'INVALID_TRANSITION' | 'IMMUTABLE_FIELD' | 'READ_ONLY' | 'REFERENCED_IN_USE' | 'VALIDATION' | 'REFERENCED_NOT_FOUND' | 'GROUPS_WEIGHT_SUM' | 'EVENT_PENDING' | 'INTERNAL' | 'PLAN_LIMIT' | 'EXPERIMENT_NO_GOAL_METRIC' | 'EXPERIMENT_ARCHIVED_RESTART' | 'EXPERIMENT_RESTORE_INVALID' | 'EXPERIMENT_NOT_RUNNING' | 'EXPERIMENT_RUNNING_ARCHIVE' | 'EXPERIMENT_IMMUTABLE_FIELD' | 'METRIC_NOT_FOUND' | 'METRIC_UNKNOWN_ID' | 'AGENT_NOT_CONNECTED' | 'GENERATOR_NOT_CONNECTED' | 'GENERATOR_BALANCE' | 'SPEND_LIMIT';
+export type ErrorCode = 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'PLAN_REQUIRED' | 'NOT_FOUND' | 'ALREADY_EXISTS' | 'INVALID_TRANSITION' | 'IMMUTABLE_FIELD' | 'READ_ONLY' | 'REFERENCED_IN_USE' | 'VALIDATION' | 'REFERENCED_NOT_FOUND' | 'GROUPS_WEIGHT_SUM' | 'EVENT_PENDING' | 'INTERNAL' | 'PLAN_LIMIT' | 'EXPERIMENT_NO_GOAL_METRIC' | 'EXPERIMENT_ARCHIVED_RESTART' | 'EXPERIMENT_RESTORE_INVALID' | 'EXPERIMENT_NOT_RUNNING' | 'EXPERIMENT_RUNNING_ARCHIVE' | 'EXPERIMENT_IMMUTABLE_FIELD' | 'METRIC_NOT_FOUND' | 'METRIC_UNKNOWN_ID' | 'AGENT_NOT_CONNECTED' | 'GENERATOR_NOT_CONNECTED' | 'GENERATOR_BALANCE' | 'SPEND_LIMIT' | 'PUBLISHER_NOT_CONNECTED';
 
 /**
  * Uniform error envelope returned by every admin endpoint on a non-2xx status. `error` is the human-readable message; `code` is the stable machine code (present whenever the failure maps to a catalogued `ErrorCode`); `detail` carries extra context (validation paths, conflicting field); `fields` maps each failing input field to its own message; `instructions` is optional actionable guidance for resolving the error; `schema` echoes back the expected JSON Schema when a value failed schema validation.
@@ -9492,7 +9492,7 @@ export type TrailMarketingAssetState = 'draft' | 'in_review' | 'changes_requeste
 /**
  * The asset's content, typed by kind:
  * - `email` — `subject`, `html` and/or `text`.
- * - `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
+ * - `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); a `target` of `zernio:<platform>:<account id>` makes it a post on a connected social account, published through the project's publisher on delivery; any other post is a hand-off a person marks posted.
  * - `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description.
  */
 export type TrailMarketingAssetContent = {
@@ -9517,7 +9517,7 @@ export type TrailMarketingAssetContent = {
      */
     media?: Array<string>;
     /**
-     * Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; a subreddit or an account name for a hand-off.
+     * Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; `zernio:<platform>:<account id>` for a post published on a connected social account (take the exact value from `trails marketing publisher-accounts`); a subreddit or an account name for a hand-off.
      */
     target?: string;
     /**
@@ -9609,7 +9609,7 @@ export type TrailMarketingAsset = {
      */
     failedCount: number;
     /**
-     * The live post's URL, recorded when a person marks a post delivered.
+     * The live post's URL — recorded when a person marks a post delivered, or by the send for a Slack post and a post published on a connected social account.
      */
     postUrl: string | null;
     /**
@@ -9620,6 +9620,10 @@ export type TrailMarketingAsset = {
      * The budget a person actually set on the ad campaign, recorded with *Mark as launched*. It can differ from the planned `content.budget`.
      */
     launchedBudget: string | null;
+    /**
+     * Why a post that was sent for the project did not go out — a short reason word and, where the sender gave them, its own words after a colon, e.g. `duplicate_post: Same content went to this account today`. Null unless the asset is `failed` and its sender recorded a reason.
+     */
+    failureReason: string | null;
     /**
      * Whether the timing gate would let the asset go out now.
      */
@@ -9751,27 +9755,27 @@ export type TrailMarketingPreview = {
         willSend: number;
     } | null;
     /**
-     * Slack posts only — the workspace and channel the post is published to. `null` (or absent) for emails, ads and hand-off posts.
+     * Posts sent for the project only — where the post is published, a Slack workspace and channel or a publisher's platform and account. `null` (or absent) for emails, ads and hand-off posts.
      */
     destination?: {
         /**
-         * The integration the post is published through.
+         * What publishes the post — the project's Slack connector, or its connected social publisher (`zernio`).
          */
-        provider: 'slack';
+        provider: 'slack' | 'zernio';
         /**
-         * Whether the project has an authorised Slack connector to post through. A Slack post cannot be approved without one.
+         * Whether the project has what the post is published through — an authorised Slack connector, or a connected publisher. The post cannot be approved without it.
          */
         connected: boolean;
         /**
-         * The Slack workspace the post lands in.
+         * The Slack workspace the post lands in; for a publisher post, the platform (`LinkedIn`).
          */
         workspace: string | null;
         /**
-         * The channel it lands in (`#name`, or the id when the name is unknown). `null` when no channel resolves.
+         * The channel it lands in (`#name`, or the id when the name is unknown), `null` when no channel resolves; for a publisher post, the account's name.
          */
         channel: string | null;
         /**
-         * The channel's Slack id, when known.
+         * The channel's Slack id, when known; for a publisher post, the account's id at the publisher.
          */
         channelId: string | null;
     } | null;
@@ -10076,6 +10080,77 @@ export type ConnectMarketingGeneratorRequest = {
      * The most the project's generations may be estimated to cost in one UTC day, in US dollars. Defaults to 20.
      */
     maxUsdPerDay?: number;
+};
+
+/**
+ * The project's social publisher — Zernio, connected with the project's own API key, so a trail's post goes out on the project's own social accounts. The key is never returned.
+ */
+export type TrailMarketingPublisher = {
+    /**
+     * The publisher. `zernio`.
+     */
+    provider: string;
+    /**
+     * Whether a key is connected. `false` — a post aimed at a social account cannot be approved until a person connects one under Settings → Trails.
+     */
+    connected: boolean;
+    /**
+     * The last four characters of the connected key, to tell which key it is.
+     */
+    keyHint: string | null;
+    /**
+     * The person who connected the key.
+     */
+    connectedBy: string | null;
+    connectedAt: string | null;
+};
+
+/**
+ * Body for `PUT /api/admin/marketing-publisher`.
+ */
+export type ConnectMarketingPublisherRequest = {
+    /**
+     * The project's Zernio API key. Checked against Zernio before it is stored; stored encrypted; never returned.
+     */
+    apiKey: string;
+};
+
+/**
+ * A social account the connected publisher can post to.
+ */
+export type TrailMarketingPublisherAccount = {
+    /**
+     * The publisher's id for the account.
+     */
+    id: string;
+    /**
+     * The publisher's name for the platform, e.g. `linkedin`, `twitter`, `bluesky`.
+     */
+    platform: string;
+    /**
+     * The platform as people write it, e.g. `LinkedIn`, `X`.
+     */
+    platformLabel: string;
+    /**
+     * The account's display name or handle.
+     */
+    name: string;
+    /**
+     * The value to put in a post's `content.target` so it is published on this account — `zernio:<platform>:<account id>|<name>`.
+     */
+    target: string;
+    /**
+     * Whether a post can go to it now. `false` — the account is disconnected, parked, switched off, or asks to be reconnected in Zernio.
+     */
+    postable: boolean;
+    /**
+     * Why it cannot be posted to, when `postable` is false.
+     */
+    blocked: 'disconnected' | 'parked' | 'needs_reconnection' | 'disabled' | null;
+};
+
+export type ListMarketingPublisherAccountsResponse = {
+    accounts: Array<TrailMarketingPublisherAccount>;
 };
 
 /**
@@ -23026,6 +23101,188 @@ export type ArchiveMarketingGeneratorResponses = {
 };
 
 export type ArchiveMarketingGeneratorResponse = ArchiveMarketingGeneratorResponses[keyof ArchiveMarketingGeneratorResponses];
+
+export type GetMarketingPublisherData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/admin/marketing-publisher';
+};
+
+export type GetMarketingPublisherErrors = {
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+};
+
+export type GetMarketingPublisherError = GetMarketingPublisherErrors[keyof GetMarketingPublisherErrors];
+
+export type GetMarketingPublisherResponses = {
+    /**
+     * The publisher
+     */
+    200: TrailMarketingPublisher;
+};
+
+export type GetMarketingPublisherResponse = GetMarketingPublisherResponses[keyof GetMarketingPublisherResponses];
+
+export type ConnectMarketingPublisherData = {
+    body: ConnectMarketingPublisherRequest;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/admin/marketing-publisher';
+};
+
+export type ConnectMarketingPublisherErrors = {
+    /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
+    /**
+     * The request was well-formed and the resource exists, but a downstream provider
+     * the endpoint delegates to (e.g. a connector's Slack/GitHub/cloud-agent dispatch)
+     * failed. The failure is upstream of this API, not a client error. No stable
+     * `ErrorCode` is assigned to upstream failures, so `code` is omitted.
+     */
+    502: Error;
+};
+
+export type ConnectMarketingPublisherError = ConnectMarketingPublisherErrors[keyof ConnectMarketingPublisherErrors];
+
+export type ConnectMarketingPublisherResponses = {
+    /**
+     * The publisher, connected
+     */
+    200: TrailMarketingPublisher;
+};
+
+export type ConnectMarketingPublisherResponse = ConnectMarketingPublisherResponses[keyof ConnectMarketingPublisherResponses];
+
+export type ArchiveMarketingPublisherData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/admin/marketing-publisher/archive';
+};
+
+export type ArchiveMarketingPublisherErrors = {
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+};
+
+export type ArchiveMarketingPublisherError = ArchiveMarketingPublisherErrors[keyof ArchiveMarketingPublisherErrors];
+
+export type ArchiveMarketingPublisherResponses = {
+    /**
+     * The publisher, disconnected
+     */
+    200: TrailMarketingPublisher;
+};
+
+export type ArchiveMarketingPublisherResponse = ArchiveMarketingPublisherResponses[keyof ArchiveMarketingPublisherResponses];
+
+export type ListMarketingPublisherAccountsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/admin/marketing-publisher/accounts';
+};
+
+export type ListMarketingPublisherAccountsErrors = {
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The mutation conflicts with current state.
+     */
+    409: Error;
+    /**
+     * The request was well-formed and the resource exists, but a downstream provider
+     * the endpoint delegates to (e.g. a connector's Slack/GitHub/cloud-agent dispatch)
+     * failed. The failure is upstream of this API, not a client error. No stable
+     * `ErrorCode` is assigned to upstream failures, so `code` is omitted.
+     */
+    502: Error;
+};
+
+export type ListMarketingPublisherAccountsError = ListMarketingPublisherAccountsErrors[keyof ListMarketingPublisherAccountsErrors];
+
+export type ListMarketingPublisherAccountsResponses = {
+    /**
+     * The accounts
+     */
+    200: ListMarketingPublisherAccountsResponse;
+};
+
+export type ListMarketingPublisherAccountsResponse2 = ListMarketingPublisherAccountsResponses[keyof ListMarketingPublisherAccountsResponses];
 
 export type ListMarketingListsData = {
     body?: never;

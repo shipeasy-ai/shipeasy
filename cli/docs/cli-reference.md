@@ -2080,6 +2080,22 @@ shipeasy trails marketing results [options] <handle>
 | --- | --- | --- |
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 
+#### `shipeasy trails marketing publisher`
+
+Get the project's social publisher
+
+```bash
+shipeasy trails marketing publisher [options]
+```
+
+#### `shipeasy trails marketing publisher-accounts`
+
+List the social accounts a post can be published on
+
+```bash
+shipeasy trails marketing publisher-accounts [options]
+```
+
 ### `shipeasy trails marketing-lists`
 
 Uploaded contact lists a trail's marketing email can go to.

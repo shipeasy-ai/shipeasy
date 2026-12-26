@@ -193,6 +193,8 @@ export const KNOWN_TOOLS: readonly string[] = [
   "trails_marketing_media_list",
   "trails_marketing_media_upload",
   "trails_marketing_preview",
+  "trails_marketing_publisher",
+  "trails_marketing_publisher_accounts",
   "trails_marketing_request_changes",
   "trails_marketing_results",
   "trails_marketing_submit",

@@ -1044,6 +1044,179 @@
     x-cli:
       name: archive-generator
       hidden: true
+/api/admin/marketing-publisher:
+  get:
+    operationId: getMarketingPublisher
+    summary: Get the project's social publisher
+    description: 'Whether the project has a social publisher connected, so a post can be published on its own social accounts. Never the key.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Safe for the restricted ops key.
+
+
+      **Use case:** Before drafting a LinkedIn post, check the project can publish it itself or whether it will be a hand-off.'
+    tags:
+    - Marketing
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    responses:
+      '200':
+        description: The publisher
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/TrailMarketingPublisher
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+    x-error-codes:
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    x-cli:
+      name: publisher
+  put:
+    operationId: connectMarketingPublisher
+    summary: Connect the project's social publisher
+    description: 'Connect the project''s own Zernio API key. The key is checked against Zernio first and refused if Zernio does not accept it. A person''s, from the dashboard: it decides which accounts a trail may post on.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Not open to the restricted ops key.
+
+
+      **Use case:** The founder connects LinkedIn and X in Zernio, then pastes the Zernio API key here so approved posts go out on their own.'
+    tags:
+    - Marketing
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/trail-marketing.yaml#/ConnectMarketingPublisherRequest
+          examples:
+            connect:
+              summary: Connect a key
+              value:
+                apiKey: zk_live_example_key
+    responses:
+      '200':
+        description: The publisher, connected
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/TrailMarketingPublisher
+      '400':
+        $ref: ../components/responses.yaml#/BadRequest
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+      '422':
+        $ref: ../components/responses.yaml#/UnprocessableEntity
+      '502':
+        $ref: ../components/responses.yaml#/BadGateway
+    x-error-codes:
+    - BAD_REQUEST
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    - VALIDATION
+    x-cli:
+      name: connect-publisher
+      hidden: true
+/api/admin/marketing-publisher/archive:
+  post:
+    operationId: archiveMarketingPublisher
+    summary: Disconnect the project's social publisher
+    description: 'Erase the connected key. A post aimed at a social account can no longer be approved, and one already approved fails when its turn comes instead of going out. A post Zernio has already accepted still publishes there; its link is no longer read back.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Not open to the restricted ops key.
+
+
+      **Use case:** The key was pasted into a chat by mistake; disconnect it here, then revoke it at Zernio.'
+    tags:
+    - Marketing
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    responses:
+      '200':
+        description: The publisher, disconnected
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/TrailMarketingPublisher
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+    x-error-codes:
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    x-cli:
+      name: archive-publisher
+      hidden: true
+/api/admin/marketing-publisher/accounts:
+  get:
+    operationId: listMarketingPublisherAccounts
+    summary: List the social accounts a post can be published on
+    description: 'The accounts the project''s connected publisher reaches, read from Zernio on each call. Put an account''s `target` in a post''s `content.target` and the post is published there when it is delivered, instead of being handed to a person. An account that is not `postable` is listed with why.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`. `409 PUBLISHER_NOT_CONNECTED` when no key is connected or Zernio no longer accepts it.
+
+
+      Safe for the restricted ops key.
+
+
+      **Use case:** The drafting agent picks the project''s LinkedIn page as the target of the launch post.'
+    tags:
+    - Marketing
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    responses:
+      '200':
+        description: The accounts
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/ListMarketingPublisherAccountsResponse
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+      '409':
+        $ref: ../components/responses.yaml#/Conflict
+      '502':
+        $ref: ../components/responses.yaml#/BadGateway
+    x-error-codes:
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    - PUBLISHER_NOT_CONNECTED
+    x-cli:
+      name: publisher-accounts
 /api/admin/marketing-lists:
   get:
     operationId: listMarketingLists

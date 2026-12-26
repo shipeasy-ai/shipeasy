@@ -140,7 +140,8 @@ export const zErrorCode = z.enum([
     'AGENT_NOT_CONNECTED',
     'GENERATOR_NOT_CONNECTED',
     'GENERATOR_BALANCE',
-    'SPEND_LIMIT'
+    'SPEND_LIMIT',
+    'PUBLISHER_NOT_CONNECTED'
 ]);
 
 /**
@@ -5439,7 +5440,7 @@ export const zTrailMarketingAssetState = z.enum([
 /**
  * The asset's content, typed by kind:
  * - `email` — `subject`, `html` and/or `text`.
- * - `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
+ * - `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); a `target` of `zernio:<platform>:<account id>` makes it a post on a connected social account, published through the project's publisher on delivery; any other post is a hand-off a person marks posted.
  * - `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description.
  */
 export const zTrailMarketingAssetContent = z.object({
@@ -5497,6 +5498,7 @@ export const zTrailMarketingAsset = z.object({
     postUrl: z.string().nullable(),
     campaignUrl: z.string().nullable(),
     launchedBudget: z.string().nullable(),
+    failureReason: z.string().nullable(),
     deliverable: z.object({
         ok: z.boolean(),
         reason: z.string().nullable()
@@ -5565,7 +5567,7 @@ export const zTrailMarketingPreview = z.object({
         willSend: z.int().gte(0)
     }).nullable(),
     destination: z.object({
-        provider: z.enum(['slack']),
+        provider: z.enum(['slack', 'zernio']),
         connected: z.boolean(),
         workspace: z.string().nullable(),
         channel: z.string().nullable(),
@@ -5730,6 +5732,46 @@ export const zConnectMarketingGeneratorRequest = z.object({
     keyId: z.string().min(1).max(200).optional(),
     maxUsdPerGeneration: z.number().gt(0).lte(500).optional(),
     maxUsdPerDay: z.number().gt(0).lte(500).optional()
+});
+
+/**
+ * The project's social publisher — Zernio, connected with the project's own API key, so a trail's post goes out on the project's own social accounts. The key is never returned.
+ */
+export const zTrailMarketingPublisher = z.object({
+    provider: z.string(),
+    connected: z.boolean(),
+    keyHint: z.string().nullable(),
+    connectedBy: z.string().nullable(),
+    connectedAt: z.iso.datetime().nullable()
+});
+
+/**
+ * Body for `PUT /api/admin/marketing-publisher`.
+ */
+export const zConnectMarketingPublisherRequest = z.object({
+    apiKey: z.string().min(8).max(400)
+});
+
+/**
+ * A social account the connected publisher can post to.
+ */
+export const zTrailMarketingPublisherAccount = z.object({
+    id: z.string(),
+    platform: z.string(),
+    platformLabel: z.string(),
+    name: z.string(),
+    target: z.string(),
+    postable: z.boolean(),
+    blocked: z.enum([
+        'disconnected',
+        'parked',
+        'needs_reconnection',
+        'disabled'
+    ]).nullable()
+});
+
+export const zListMarketingPublisherAccountsResponse = z.object({
+    accounts: z.array(zTrailMarketingPublisherAccount)
 });
 
 /**
@@ -9930,6 +9972,44 @@ export const zArchiveMarketingGeneratorHeaders = z.object({
  * The generator, disconnected
  */
 export const zArchiveMarketingGeneratorResponse = zTrailMarketingGenerator;
+
+export const zGetMarketingPublisherHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+/**
+ * The publisher
+ */
+export const zGetMarketingPublisherResponse = zTrailMarketingPublisher;
+
+export const zConnectMarketingPublisherBody = zConnectMarketingPublisherRequest;
+
+export const zConnectMarketingPublisherHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+/**
+ * The publisher, connected
+ */
+export const zConnectMarketingPublisherResponse = zTrailMarketingPublisher;
+
+export const zArchiveMarketingPublisherHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+/**
+ * The publisher, disconnected
+ */
+export const zArchiveMarketingPublisherResponse = zTrailMarketingPublisher;
+
+export const zListMarketingPublisherAccountsHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+/**
+ * The accounts
+ */
+export const zListMarketingPublisherAccountsResponse2 = zListMarketingPublisherAccountsResponse;
 
 export const zListMarketingListsHeaders = z.object({
     'X-Project-Id': z.string().optional()
