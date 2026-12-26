@@ -602,6 +602,150 @@
       name: results
       positional:
       - handle
+/api/admin/trails/{handle}/marketing-media:
+  get:
+    operationId: listTrailMarketingMedia
+    summary: List a trail's marketing media
+    description: 'The images and videos added to the trail, newest first, each with the public link a post, an email or an ad can carry. Archived media is left out.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Safe for the restricted ops key.
+
+
+      **Use case:** Find the launch video that was uploaded yesterday and attach it to the LinkedIn post.'
+    tags:
+    - Marketing media
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    - $ref: ../components/parameters.yaml#/TrailHandle
+    responses:
+      '200':
+        description: The trail's media
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/ListTrailMarketingMediaResponse
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+    x-error-codes:
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    x-cli:
+      name: list
+      positional:
+      - handle
+  post:
+    operationId: createTrailMarketingMedia
+    summary: Add an image or a video to a trail
+    description: 'Add an image or a video the trail''s marketing can carry. Send the bytes as `contentBase64` (a bare base64 string or a `data:` URI) or give a public https `url` for the server to fetch — exactly one of the two. Up to 25 MiB; PNG, JPEG, WebP, GIF, MP4, WebM or QuickTime (`415` otherwise). A trail holds at most 200 media that are not archived (`422` beyond; archive one first).
+
+
+      The response carries a public `url`: anyone holding it can fetch the file, which is what lets a social platform, Slack or an email client show it. Put it in a post''s or an ad''s `media`, or reference it from an email''s HTML. Nothing lists these links, and each is unguessable.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Safe for the restricted ops key.
+
+
+      **Use case:** The drafting agent uploads the product screenshot it captured, then writes the post that carries it.'
+    tags:
+    - Marketing media
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    - $ref: ../components/parameters.yaml#/TrailHandle
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/trail-marketing.yaml#/CreateTrailMarketingMediaRequest
+          example:
+            filename: launch-hero.png
+            contentBase64: iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+    responses:
+      '201':
+        description: The new media
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/TrailMarketingMedia
+      '400':
+        $ref: ../components/responses.yaml#/BadRequest
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+      '413':
+        $ref: ../components/responses.yaml#/PayloadTooLarge
+      '422':
+        $ref: ../components/responses.yaml#/UnprocessableEntity
+    x-error-codes:
+    - BAD_REQUEST
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    - VALIDATION
+    x-cli:
+      name: upload
+      positional:
+      - handle
+/api/admin/trails/{handle}/marketing-media/{mediaId}/archive:
+  post:
+    operationId: archiveTrailMarketingMedia
+    summary: Archive a trail's marketing media
+    description: 'Take a media file down: its public link answers `404` from then on and the file is removed. Refused with `409` while an asset that has not gone out yet (a draft, one in review, an approved or scheduled one) still carries the link — edit the asset first. An asset already delivered does not block it: taking a file down after the fact is the owner''s call, and the post that carried it will show a broken image.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Not open to the restricted ops key.
+
+
+      **Use case:** The wrong screenshot was uploaded and it shows a customer''s name; take it down.'
+    tags:
+    - Marketing media
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    - $ref: ../components/parameters.yaml#/TrailHandle
+    - $ref: ../components/parameters.yaml#/MarketingMediaId
+    responses:
+      '200':
+        description: The archived media
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/TrailMarketingMedia
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+      '409':
+        $ref: ../components/responses.yaml#/Conflict
+    x-error-codes:
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    - REFERENCED_IN_USE
+    x-cli:
+      name: archive
+      positional:
+      - handle
+      - mediaId
 /api/admin/marketing-lists:
   get:
     operationId: listMarketingLists

@@ -155,12 +155,17 @@
     {
       "name": "Marketing",
       "parent": "Trails",
-      "description": "The emails, posts and ads a trail's marketing channels deliver. Each is a\ndraft until it is submitted, and goes out only after a person approves it\n— never an agent, a key or autopilot. Every link is UTM-tagged on approve\nso signups are credited to the asset; an approved asset waits in\n`scheduled` until its timing (at release, at full rollout, after the goal,\nor a milestone) arrives. Emails are sent by the platform; posts and ads\nare handed off to a person who records the URL."
+      "description": "The emails, posts and ads a trail's marketing channels deliver. Each is a\ndraft until it is submitted, and goes out only once it is approved — by a\nperson, or by autopilot on a trail where a person turned that on\n(`autopilot.limits.marketing.approve`); never by an agent or a key. Every\nlink is UTM-tagged on approve\nso signups are credited to the asset; an approved asset waits in\n`scheduled` until its timing (at release, at full rollout, after the goal,\nor a milestone) arrives. Emails are sent by the platform; posts and ads\nare handed off to a person who records the URL."
     },
     {
       "name": "Marketing lists",
       "parent": "Trails",
       "description": "Uploaded contact lists a trail's marketing email can go to. Every list\ncarries its uploader's consent attestation; a list without one cannot be\nchosen. Archiving a list stops it being chosen for new emails."
+    },
+    {
+      "name": "Marketing media",
+      "parent": "Trails",
+      "description": "Images and videos a trail's marketing uses: uploaded, or fetched from a\nURL. Each gets a stable public link that a post, an email or an ad can\ncarry, so the platform it goes out on can fetch it. Archiving one takes\nits link down."
     },
     {
       "name": "Review agents",
@@ -15614,6 +15619,187 @@
         }
       }
     },
+    "/api/admin/trails/{handle}/marketing-media": {
+      "get": {
+        "operationId": "listTrailMarketingMedia",
+        "summary": "List a trail's marketing media",
+        "description": "The images and videos added to the trail, newest first, each with the public link a post, an email or an ad can carry. Archived media is left out.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nSafe for the restricted ops key.\n\n**Use case:** Find the launch video that was uploaded yesterday and attach it to the LinkedIn post.",
+        "tags": [
+          "Marketing media"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/TrailHandle"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The trail's media",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListTrailMarketingMediaResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "x-error-codes": [
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "NOT_FOUND"
+        ],
+        "x-cli": {
+          "name": "list",
+          "positional": [
+            "handle"
+          ]
+        }
+      },
+      "post": {
+        "operationId": "createTrailMarketingMedia",
+        "summary": "Add an image or a video to a trail",
+        "description": "Add an image or a video the trail's marketing can carry. Send the bytes as `contentBase64` (a bare base64 string or a `data:` URI) or give a public https `url` for the server to fetch — exactly one of the two. Up to 25 MiB; PNG, JPEG, WebP, GIF, MP4, WebM or QuickTime (`415` otherwise). A trail holds at most 200 media that are not archived (`422` beyond; archive one first).\n\nThe response carries a public `url`: anyone holding it can fetch the file, which is what lets a social platform, Slack or an email client show it. Put it in a post's or an ad's `media`, or reference it from an email's HTML. Nothing lists these links, and each is unguessable.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nSafe for the restricted ops key.\n\n**Use case:** The drafting agent uploads the product screenshot it captured, then writes the post that carries it.",
+        "tags": [
+          "Marketing media"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/TrailHandle"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTrailMarketingMediaRequest"
+              },
+              "example": {
+                "filename": "launch-hero.png",
+                "contentBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new media",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrailMarketingMedia"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        },
+        "x-error-codes": [
+          "BAD_REQUEST",
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "NOT_FOUND",
+          "VALIDATION"
+        ],
+        "x-cli": {
+          "name": "upload",
+          "positional": [
+            "handle"
+          ]
+        }
+      }
+    },
+    "/api/admin/trails/{handle}/marketing-media/{mediaId}/archive": {
+      "post": {
+        "operationId": "archiveTrailMarketingMedia",
+        "summary": "Archive a trail's marketing media",
+        "description": "Take a media file down: its public link answers `404` from then on and the file is removed. Refused with `409` while an asset that has not gone out yet (a draft, one in review, an approved or scheduled one) still carries the link — edit the asset first. An asset already delivered does not block it: taking a file down after the fact is the owner's call, and the post that carried it will show a broken image.\n\nServed only while the `trail_marketing` flag is on for the project; otherwise `404`.\n\nNot open to the restricted ops key.\n\n**Use case:** The wrong screenshot was uploaded and it shows a customer's name; take it down.",
+        "tags": [
+          "Marketing media"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/TrailHandle"
+          },
+          {
+            "$ref": "#/components/parameters/MarketingMediaId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The archived media",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrailMarketingMedia"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "x-error-codes": [
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "NOT_FOUND",
+          "REFERENCED_IN_USE"
+        ],
+        "x-cli": {
+          "name": "archive",
+          "positional": [
+            "handle",
+            "mediaId"
+          ]
+        }
+      }
+    },
     "/api/admin/marketing-lists": {
       "get": {
         "operationId": "listMarketingLists",
@@ -21516,6 +21702,18 @@
         "in": "path",
         "required": true,
         "description": "The marketing asset's id (`TrailMarketingAsset.id`).",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[0-9a-fA-F-]{32,36}$"
+        }
+      },
+      "MarketingMediaId": {
+        "name": "mediaId",
+        "in": "path",
+        "required": true,
+        "description": "The media's id (`TrailMarketingMedia.id`).",
         "schema": {
           "type": "string",
           "minLength": 1,
@@ -41179,7 +41377,7 @@
       },
       "TrailMarketingAssetContent": {
         "type": "object",
-        "description": "The asset's content, typed by kind:\n- `email` — `subject`, `html` and/or `text`.\n- `post` — `body`, optional `media` URLs and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.\n- `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, and an optional `audience` description.",
+        "description": "The asset's content, typed by kind:\n- `email` — `subject`, `html` and/or `text`.\n- `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.\n- `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description.",
         "properties": {
           "subject": {
             "type": "string",
@@ -41209,7 +41407,7 @@
               "format": "uri",
               "maxLength": 2000
             },
-            "description": "Image or video URLs attached to the post."
+            "description": "Image or video URLs the post or the ad carries. Each must be a public https URL the platform it goes out on can fetch — a `TrailMarketingMedia.url` (`trails marketing-media upload`) is one."
           },
           "target": {
             "type": "string",
@@ -41307,7 +41505,7 @@
       },
       "TrailMarketingAsset": {
         "type": "object",
-        "description": "One email, post or ad on a trail — drafted, approved by a person, then delivered with evidence. Every link in the body carries the trail's UTM tags once approved.",
+        "description": "One email, post or ad on a trail — drafted, approved (by a person, or by autopilot where a person turned that on), then delivered with evidence. Every link in the body carries the trail's UTM tags once approved.",
         "properties": {
           "id": {
             "type": "string",
@@ -41364,7 +41562,7 @@
                 "type": "null"
               }
             ],
-            "description": "The person who approved it, or `null` while it has no live approval. Never an agent, key or autopilot."
+            "description": "Who approved it, or `null` while it has no live approval — a person's email, or `autopilot (authorized by <email>)` on a trail where that person let autopilot approve marketing drafts. Never an agent or a key."
           },
           "approvedAt": {
             "anyOf": [
@@ -42010,6 +42208,123 @@
           "data",
           "signupsMetric"
         ],
+        "additionalProperties": false
+      },
+      "TrailMarketingMediaKind": {
+        "type": "string",
+        "enum": [
+          "image",
+          "video"
+        ],
+        "description": "What the file is, decided by its real type and never by the name it came with."
+      },
+      "TrailMarketingMediaSource": {
+        "type": "string",
+        "enum": [
+          "upload",
+          "generated"
+        ],
+        "description": "Whether a person or an agent supplied the file (`upload`) or a connected generator made it (`generated`)."
+      },
+      "TrailMarketingMedia": {
+        "type": "object",
+        "description": "An image or a video a trail's marketing can carry. Its `url` is public — anyone holding it can fetch the file, which is what lets Slack, an email client or a social platform show it — and stays the same for as long as the media is not archived.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The media's id (a uuid)."
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The public link to the file. Put it in a post's or an ad's `media`, or in an email's HTML."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TrailMarketingMediaKind"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/TrailMarketingMediaSource"
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "Who added it — a person's email, or the agent's name."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it was archived. Its `url` answers `404` from then on."
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "kind",
+          "filename",
+          "mimeType",
+          "sizeBytes",
+          "source",
+          "createdBy",
+          "createdAt",
+          "archivedAt"
+        ],
+        "additionalProperties": false
+      },
+      "ListTrailMarketingMediaResponse": {
+        "type": "object",
+        "description": "The trail's media, newest first. Archived media is left out.",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrailMarketingMedia"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "CreateTrailMarketingMediaRequest": {
+        "type": "object",
+        "description": "Body for `POST /api/admin/trails/{handle}/marketing-media`. Exactly one of `contentBase64` / `url` is required.",
+        "properties": {
+          "contentBase64": {
+            "type": "string",
+            "description": "The file bytes, base64-encoded (a bare string or a `data:<mime>;base64,` URI). Pass this or `url`, not both."
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "A public https URL for the server to fetch the file from (no IP literals or internal hosts; max 25 MiB). Pass this or `contentBase64`, not both."
+          },
+          "filename": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "File name, e.g. `launch-hero.png`. Defaults to the last segment of `url`, else `file`."
+          },
+          "mimeType": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Media type, e.g. `image/png`. Defaults from the data URI, the fetched response, or the filename extension."
+          }
+        },
         "additionalProperties": false
       },
       "MarketingList": {

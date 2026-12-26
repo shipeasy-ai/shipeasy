@@ -2232,6 +2232,66 @@ shipeasy trails marketing-lists archive [options] <listId>
 | --- | --- | --- |
 | `--data <value>` | optional | Request body as a JSON object. |
 
+### `shipeasy trails marketing-media`
+
+Images and videos a trail's marketing uses: uploaded, or fetched from a URL.
+
+```bash
+shipeasy trails marketing-media [options] [command]
+```
+
+#### `shipeasy trails marketing-media list`
+
+List a trail's marketing media
+
+```bash
+shipeasy trails marketing-media list [options] <handle>
+```
+
+| Argument | | Description |
+| --- | --- | --- |
+| `handle` | required | The trail's handle (`T-12`) or its id. |
+
+| Option | | Description |
+| --- | --- | --- |
+| `--data <value>` | optional | Request body as a JSON object. |
+
+#### `shipeasy trails marketing-media upload`
+
+Add an image or a video to a trail
+
+```bash
+shipeasy trails marketing-media upload [options] <handle>
+```
+
+| Argument | | Description |
+| --- | --- | --- |
+| `handle` | required | The trail's handle (`T-12`) or its id. |
+
+| Option | | Description |
+| --- | --- | --- |
+| `--content-base64 <value>` | optional | The file bytes, base64-encoded (a bare string or a `data:<mime>;base64,` URI). Pass this or `url`, not both. |
+| `--url <value>` | optional | A public https URL for the server to fetch the file from (no IP literals or internal hosts; max 25 MiB). Pass this or `contentBase64`, not both. |
+| `--filename <value>` | optional | File name, e.g. `launch-hero.png`. Defaults to the last segment of `url`, else `file`. |
+| `--mime-type <value>` | optional | Media type, e.g. `image/png`. Defaults from the data URI, the fetched response, or the filename extension. |
+
+#### `shipeasy trails marketing-media archive`
+
+Archive a trail's marketing media
+
+```bash
+shipeasy trails marketing-media archive [options] <handle> <mediaId>
+```
+
+| Argument | | Description |
+| --- | --- | --- |
+| `handle` | required | The trail's handle (`T-12`) or its id. |
+| `mediaId` | required | The media's id (`TrailMarketingMedia.id`). |
+
+| Option | | Description |
+| --- | --- | --- |
+| `--data <value>` | optional | Request body as a JSON object. |
+
 ### `shipeasy trails milestones`
 
 Ordered, named stages inside a trail, each with an optional target date.

@@ -9239,8 +9239,8 @@ export type TrailMarketingAssetState = 'draft' | 'in_review' | 'changes_requeste
 /**
  * The asset's content, typed by kind:
  * - `email` — `subject`, `html` and/or `text`.
- * - `post` — `body`, optional `media` URLs and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
- * - `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, and an optional `audience` description.
+ * - `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
+ * - `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description.
  */
 export type TrailMarketingAssetContent = {
     /**
@@ -9260,7 +9260,7 @@ export type TrailMarketingAssetContent = {
      */
     body?: string;
     /**
-     * Image or video URLs attached to the post.
+     * Image or video URLs the post or the ad carries. Each must be a public https URL the platform it goes out on can fetch — a `TrailMarketingMedia.url` (`trails marketing-media upload`) is one.
      */
     media?: Array<string>;
     /**
@@ -9304,7 +9304,7 @@ export type TrailMarketingAudience = {
 };
 
 /**
- * One email, post or ad on a trail — drafted, approved by a person, then delivered with evidence. Every link in the body carries the trail's UTM tags once approved.
+ * One email, post or ad on a trail — drafted, approved (by a person, or by autopilot where a person turned that on), then delivered with evidence. Every link in the body carries the trail's UTM tags once approved.
  */
 export type TrailMarketingAsset = {
     /**
@@ -9332,7 +9332,7 @@ export type TrailMarketingAsset = {
      */
     audience: TrailMarketingAudience | null;
     /**
-     * The person who approved it, or `null` while it has no live approval. Never an agent, key or autopilot.
+     * Who approved it, or `null` while it has no live approval — a person's email, or `autopilot (authorized by <email>)` on a trail where that person let autopilot approve marketing drafts. Never an agent or a key.
      */
     approvedBy: string | null;
     /**
@@ -9619,6 +9619,73 @@ export type ListTrailMarketingResultsResponse = {
         id: string;
         name: string;
     } | null;
+};
+
+/**
+ * What the file is, decided by its real type and never by the name it came with.
+ */
+export type TrailMarketingMediaKind = 'image' | 'video';
+
+/**
+ * Whether a person or an agent supplied the file (`upload`) or a connected generator made it (`generated`).
+ */
+export type TrailMarketingMediaSource = 'upload' | 'generated';
+
+/**
+ * An image or a video a trail's marketing can carry. Its `url` is public — anyone holding it can fetch the file, which is what lets Slack, an email client or a social platform show it — and stays the same for as long as the media is not archived.
+ */
+export type TrailMarketingMedia = {
+    /**
+     * The media's id (a uuid).
+     */
+    id: string;
+    /**
+     * The public link to the file. Put it in a post's or an ad's `media`, or in an email's HTML.
+     */
+    url: string;
+    kind: TrailMarketingMediaKind;
+    filename: string;
+    mimeType: string;
+    sizeBytes: number;
+    source: TrailMarketingMediaSource;
+    /**
+     * Who added it — a person's email, or the agent's name.
+     */
+    createdBy: string;
+    createdAt: string;
+    /**
+     * When it was archived. Its `url` answers `404` from then on.
+     */
+    archivedAt: string | null;
+};
+
+/**
+ * The trail's media, newest first. Archived media is left out.
+ */
+export type ListTrailMarketingMediaResponse = {
+    data: Array<TrailMarketingMedia>;
+};
+
+/**
+ * Body for `POST /api/admin/trails/{handle}/marketing-media`. Exactly one of `contentBase64` / `url` is required.
+ */
+export type CreateTrailMarketingMediaRequest = {
+    /**
+     * The file bytes, base64-encoded (a bare string or a `data:<mime>;base64,` URI). Pass this or `url`, not both.
+     */
+    contentBase64?: string;
+    /**
+     * A public https URL for the server to fetch the file from (no IP literals or internal hosts; max 25 MiB). Pass this or `contentBase64`, not both.
+     */
+    url?: string;
+    /**
+     * File name, e.g. `launch-hero.png`. Defaults to the last segment of `url`, else `file`.
+     */
+    filename?: string;
+    /**
+     * Media type, e.g. `image/png`. Defaults from the data URI, the fetched response, or the filename extension.
+     */
+    mimeType?: string;
 };
 
 /**
@@ -12527,6 +12594,11 @@ export type MilestoneId = string;
  * The marketing asset's id (`TrailMarketingAsset.id`).
  */
 export type MarketingAssetId = string;
+
+/**
+ * The media's id (`TrailMarketingMedia.id`).
+ */
+export type MarketingMediaId = string;
 
 /**
  * The contact list's id (`MarketingList.id`).
@@ -21940,6 +22012,158 @@ export type ListTrailMarketingResultsResponses = {
 };
 
 export type ListTrailMarketingResultsResponse2 = ListTrailMarketingResultsResponses[keyof ListTrailMarketingResultsResponses];
+
+export type ListTrailMarketingMediaData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path: {
+        /**
+         * The trail's handle (`T-12`) or its id.
+         */
+        handle: string;
+    };
+    query?: never;
+    url: '/api/admin/trails/{handle}/marketing-media';
+};
+
+export type ListTrailMarketingMediaErrors = {
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+};
+
+export type ListTrailMarketingMediaError = ListTrailMarketingMediaErrors[keyof ListTrailMarketingMediaErrors];
+
+export type ListTrailMarketingMediaResponses = {
+    /**
+     * The trail's media
+     */
+    200: ListTrailMarketingMediaResponse;
+};
+
+export type ListTrailMarketingMediaResponse2 = ListTrailMarketingMediaResponses[keyof ListTrailMarketingMediaResponses];
+
+export type CreateTrailMarketingMediaData = {
+    body: CreateTrailMarketingMediaRequest;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path: {
+        /**
+         * The trail's handle (`T-12`) or its id.
+         */
+        handle: string;
+    };
+    query?: never;
+    url: '/api/admin/trails/{handle}/marketing-media';
+};
+
+export type CreateTrailMarketingMediaErrors = {
+    /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The request body exceeded the intake's fixed size cap (16 KB).
+     */
+    413: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
+};
+
+export type CreateTrailMarketingMediaError = CreateTrailMarketingMediaErrors[keyof CreateTrailMarketingMediaErrors];
+
+export type CreateTrailMarketingMediaResponses = {
+    /**
+     * The new media
+     */
+    201: TrailMarketingMedia;
+};
+
+export type CreateTrailMarketingMediaResponse = CreateTrailMarketingMediaResponses[keyof CreateTrailMarketingMediaResponses];
+
+export type ArchiveTrailMarketingMediaData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path: {
+        /**
+         * The trail's handle (`T-12`) or its id.
+         */
+        handle: string;
+        /**
+         * The media's id (`TrailMarketingMedia.id`).
+         */
+        mediaId: string;
+    };
+    query?: never;
+    url: '/api/admin/trails/{handle}/marketing-media/{mediaId}/archive';
+};
+
+export type ArchiveTrailMarketingMediaErrors = {
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The mutation conflicts with current state.
+     */
+    409: Error;
+};
+
+export type ArchiveTrailMarketingMediaError = ArchiveTrailMarketingMediaErrors[keyof ArchiveTrailMarketingMediaErrors];
+
+export type ArchiveTrailMarketingMediaResponses = {
+    /**
+     * The archived media
+     */
+    200: TrailMarketingMedia;
+};
+
+export type ArchiveTrailMarketingMediaResponse = ArchiveTrailMarketingMediaResponses[keyof ArchiveTrailMarketingMediaResponses];
 
 export type ListMarketingListsData = {
     body?: never;

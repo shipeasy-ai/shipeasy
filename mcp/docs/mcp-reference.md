@@ -4902,8 +4902,10 @@ _Errors_ — beyond the [common errors](#errors):
 ### Marketing
 
 The emails, posts and ads a trail's marketing channels deliver. Each is a
-draft until it is submitted, and goes out only after a person approves it
-— never an agent, a key or autopilot. Every link is UTM-tagged on approve
+draft until it is submitted, and goes out only once it is approved — by a
+person, or by autopilot on a trail where a person turned that on
+(`autopilot.limits.marketing.approve`); never by an agent or a key. Every
+link is UTM-tagged on approve
 so signups are credited to the asset; an approved asset waits in
 `scheduled` until its timing (at release, at full rollout, after the goal,
 or a milestone) arrives. Emails are sent by the platform; posts and ads
@@ -4955,13 +4957,13 @@ _Parameters_
 | `timing` | optional | `string` | When it may go out — `before_release` (the default), `at_release`, `at_full_rollout`, `after_goal`, or a milestone's name. _(length 1–120)_ |
 | `content` | required | `object` | The asset's content, typed by kind:
 - `email` — `subject`, `html` and/or `text`.
-- `post` — `body`, optional `media` URLs and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
-- `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, and an optional `audience` description. |
+- `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
+- `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description. |
 | `content.subject` | optional | `string` | Email subject line. _(length 0–200)_ |
 | `content.html` | optional | `string` | Email HTML body. _(length 0–200000)_ |
 | `content.text` | optional | `string` | Email plain-text body. _(length 0–100000)_ |
 | `content.body` | optional | `string` | The post's text. _(length 0–40000)_ |
-| `content.media` | optional | `string[]` | Image or video URLs attached to the post. |
+| `content.media` | optional | `string[]` | Image or video URLs the post or the ad carries. Each must be a public https URL the platform it goes out on can fetch — a `TrailMarketingMedia.url` (`trails marketing-media upload`) is one. |
 | `content.target` | optional | `string` | Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; a subreddit or an account name for a hand-off. _(length 0–200)_ |
 | `content.variants` | optional | `object[]` | The ad's copy variants. |
 | `content.platform` | optional | `string` | The ad platform (Google, Meta, LinkedIn, …). _(length 0–100)_ |
@@ -5089,6 +5091,82 @@ _Errors_ — beyond the [common errors](#errors):
 
 - `NOT_FOUND` — The resource does not exist or is not visible to the caller.
 
+#### `trails_marketing_media_archive`
+
+**Archive a trail's marketing media**
+
+Take a media file down: its public link answers `404` from then on and the file is removed. Refused with `409` while an asset that has not gone out yet (a draft, one in review, an approved or scheduled one) still carries the link — edit the asset first. An asset already delivered does not block it: taking a file down after the fact is the owner's call, and the post that carried it will show a broken image.
+
+Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+Not open to the restricted ops key.
+
+**Use case:** The wrong screenshot was uploaded and it shows a customer's name; take it down.
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `handle` | required | `string` | The trail's handle (`T-12`) or its id. _(length 1–64; pattern `^(?:T-[0-9]+\|[0-9a-fA-F-]{32,36})$`)_ |
+| `mediaId` | required | `string` | The media's id (`TrailMarketingMedia.id`). _(length 1–64; pattern `^[0-9a-fA-F-]{32,36}$`)_ |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+- `REFERENCED_IN_USE` — The resource cannot be archived/deleted while another resource still references it.
+
+#### `trails_marketing_media_list`
+
+**List a trail's marketing media**
+
+The images and videos added to the trail, newest first, each with the public link a post, an email or an ad can carry. Archived media is left out.
+
+Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+Safe for the restricted ops key.
+
+**Use case:** Find the launch video that was uploaded yesterday and attach it to the LinkedIn post.
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `handle` | required | `string` | The trail's handle (`T-12`) or its id. _(length 1–64; pattern `^(?:T-[0-9]+\|[0-9a-fA-F-]{32,36})$`)_ |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+
+#### `trails_marketing_media_upload`
+
+**Add an image or a video to a trail**
+
+Add an image or a video the trail's marketing can carry. Send the bytes as `contentBase64` (a bare base64 string or a `data:` URI) or give a public https `url` for the server to fetch — exactly one of the two. Up to 25 MiB; PNG, JPEG, WebP, GIF, MP4, WebM or QuickTime (`415` otherwise). A trail holds at most 200 media that are not archived (`422` beyond; archive one first).
+
+The response carries a public `url`: anyone holding it can fetch the file, which is what lets a social platform, Slack or an email client show it. Put it in a post's or an ad's `media`, or reference it from an email's HTML. Nothing lists these links, and each is unguessable.
+
+Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+Safe for the restricted ops key.
+
+**Use case:** The drafting agent uploads the product screenshot it captured, then writes the post that carries it.
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `handle` | required | `string` | The trail's handle (`T-12`) or its id. _(length 1–64; pattern `^(?:T-[0-9]+\|[0-9a-fA-F-]{32,36})$`)_ |
+| `contentBase64` | optional | `string` | The file bytes, base64-encoded (a bare string or a `data:<mime>;base64,` URI). Pass this or `url`, not both. |
+| `url` | optional | `string` | A public https URL for the server to fetch the file from (no IP literals or internal hosts; max 25 MiB). Pass this or `contentBase64`, not both. _(format: uri)_ |
+| `filename` | optional | `string` | File name, e.g. `launch-hero.png`. Defaults to the last segment of `url`, else `file`. _(length 0–200)_ |
+| `mimeType` | optional | `string` | Media type, e.g. `image/png`. Defaults from the data URI, the fetched response, or the filename extension. _(length 0–100)_ |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+- `VALIDATION` — The request body failed structural (schema) validation.
+
 #### `trails_marketing_preview`
 
 **Preview a marketing asset**
@@ -5208,13 +5286,13 @@ _Parameters_
 | `timing` | optional | `string` | When it may go out. _(length 1–120)_ |
 | `content` | optional | `object` | The asset's content, typed by kind:
 - `email` — `subject`, `html` and/or `text`.
-- `post` — `body`, optional `media` URLs and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
-- `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, and an optional `audience` description. |
+- `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
+- `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description. |
 | `content.subject` | optional | `string` | Email subject line. _(length 0–200)_ |
 | `content.html` | optional | `string` | Email HTML body. _(length 0–200000)_ |
 | `content.text` | optional | `string` | Email plain-text body. _(length 0–100000)_ |
 | `content.body` | optional | `string` | The post's text. _(length 0–40000)_ |
-| `content.media` | optional | `string[]` | Image or video URLs attached to the post. |
+| `content.media` | optional | `string[]` | Image or video URLs the post or the ad carries. Each must be a public https URL the platform it goes out on can fetch — a `TrailMarketingMedia.url` (`trails marketing-media upload`) is one. |
 | `content.target` | optional | `string` | Where the post goes — `slack`, `slack:#channel` or `slack:<channel id>` for a Slack post published on delivery; a subreddit or an account name for a hand-off. _(length 0–200)_ |
 | `content.variants` | optional | `object[]` | The ad's copy variants. |
 | `content.platform` | optional | `string` | The ad platform (Google, Meta, LinkedIn, …). _(length 0–100)_ |

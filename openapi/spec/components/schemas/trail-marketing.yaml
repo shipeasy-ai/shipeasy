@@ -63,8 +63,8 @@ TrailMarketingAssetContent:
   description: |-
     The asset's content, typed by kind:
     - `email` — `subject`, `html` and/or `text`.
-    - `post` — `body`, optional `media` URLs and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
-    - `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, and an optional `audience` description.
+    - `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
+    - `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description.
   properties:
     subject:
       type: string
@@ -89,7 +89,7 @@ TrailMarketingAssetContent:
         type: string
         format: uri
         maxLength: 2000
-      description: Image or video URLs attached to the post.
+      description: Image or video URLs the post or the ad carries. Each must be a public https URL the platform it goes out on can fetch — a `TrailMarketingMedia.url` (`trails marketing-media upload`) is one.
     target:
       type: string
       maxLength: 200
@@ -129,7 +129,7 @@ TrailMarketingAssetContent:
   additionalProperties: false
 TrailMarketingAsset:
   type: object
-  description: One email, post or ad on a trail — drafted, approved by a person, then delivered with evidence. Every link in the body carries the trail's UTM tags once approved.
+  description: One email, post or ad on a trail — drafted, approved (by a person, or by autopilot where a person turned that on), then delivered with evidence. Every link in the body carries the trail's UTM tags once approved.
   properties:
     id:
       type: string
@@ -162,7 +162,7 @@ TrailMarketingAsset:
       anyOf:
         - type: string
         - type: "null"
-      description: The person who approved it, or `null` while it has no live approval. Never an agent, key or autopilot.
+      description: Who approved it, or `null` while it has no live approval — a person's email, or `autopilot (authorized by <email>)` on a trail where that person let autopilot approve marketing drafts. Never an agent or a key.
     approvedAt:
       anyOf:
         - type: string
@@ -718,4 +718,92 @@ CreateMarketingListResponse:
     - list
     - invalid
     - duplicates
+  additionalProperties: false
+TrailMarketingMediaKind:
+  type: string
+  enum:
+    - image
+    - video
+  description: What the file is, decided by its real type and never by the name it came with.
+TrailMarketingMediaSource:
+  type: string
+  enum:
+    - upload
+    - generated
+  description: Whether a person or an agent supplied the file (`upload`) or a connected generator made it (`generated`).
+TrailMarketingMedia:
+  type: object
+  description: An image or a video a trail's marketing can carry. Its `url` is public — anyone holding it can fetch the file, which is what lets Slack, an email client or a social platform show it — and stays the same for as long as the media is not archived.
+  properties:
+    id:
+      type: string
+      description: The media's id (a uuid).
+    url:
+      type: string
+      format: uri
+      description: The public link to the file. Put it in a post's or an ad's `media`, or in an email's HTML.
+    kind:
+      $ref: "#/TrailMarketingMediaKind"
+    filename:
+      type: string
+    mimeType:
+      type: string
+    sizeBytes:
+      type: integer
+    source:
+      $ref: "#/TrailMarketingMediaSource"
+    createdBy:
+      type: string
+      description: Who added it — a person's email, or the agent's name.
+    createdAt:
+      type: string
+      format: date-time
+    archivedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: When it was archived. Its `url` answers `404` from then on.
+  required:
+    - id
+    - url
+    - kind
+    - filename
+    - mimeType
+    - sizeBytes
+    - source
+    - createdBy
+    - createdAt
+    - archivedAt
+  additionalProperties: false
+CreateTrailMarketingMediaRequest:
+  type: object
+  description: Body for `POST /api/admin/trails/{handle}/marketing-media`. Exactly one of `contentBase64` / `url` is required.
+  properties:
+    contentBase64:
+      type: string
+      description: The file bytes, base64-encoded (a bare string or a `data:<mime>;base64,` URI). Pass this or `url`, not both.
+    url:
+      type: string
+      format: uri
+      description: A public https URL for the server to fetch the file from (no IP literals or internal hosts; max 25 MiB). Pass this or `contentBase64`, not both.
+    filename:
+      type: string
+      maxLength: 200
+      description: File name, e.g. `launch-hero.png`. Defaults to the last segment of `url`, else `file`.
+    mimeType:
+      type: string
+      maxLength: 100
+      description: Media type, e.g. `image/png`. Defaults from the data URI, the fetched response, or the filename extension.
+  additionalProperties: false
+ListTrailMarketingMediaResponse:
+  type: object
+  description: The trail's media, newest first. Archived media is left out.
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/TrailMarketingMedia"
+  required:
+    - data
   additionalProperties: false

@@ -5311,8 +5311,8 @@ export const zTrailMarketingAssetState = z.enum([
 /**
  * The asset's content, typed by kind:
  * - `email` — `subject`, `html` and/or `text`.
- * - `post` — `body`, optional `media` URLs and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
- * - `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, and an optional `audience` description.
+ * - `post` — `body`, optional `media` URLs (see `trails marketing-media`) and a `target` (the Slack channel, the subreddit, the account). A `target` of `slack`, `slack:#channel` or `slack:<channel id>` makes it a Slack post, published through the project's Slack connector on delivery (`slack` alone is the connector's notification channel); any other post is a hand-off a person marks posted.
+ * - `ad` — `variants` (each a `headline`, `body` and `cta`), `platform`, `budget`, optional `media` URLs (the creative), and an optional `audience` description.
  */
 export const zTrailMarketingAssetContent = z.object({
     subject: z.string().max(200).optional(),
@@ -5348,7 +5348,7 @@ export const zTrailMarketingAudience = z.object({
 });
 
 /**
- * One email, post or ad on a trail — drafted, approved by a person, then delivered with evidence. Every link in the body carries the trail's UTM tags once approved.
+ * One email, post or ad on a trail — drafted, approved (by a person, or by autopilot where a person turned that on), then delivered with evidence. Every link in the body carries the trail's UTM tags once approved.
  */
 export const zTrailMarketingAsset = z.object({
     id: z.string(),
@@ -5486,6 +5486,49 @@ export const zListTrailMarketingResultsResponse = z.object({
         id: z.string(),
         name: z.string()
     }).nullable()
+});
+
+/**
+ * What the file is, decided by its real type and never by the name it came with.
+ */
+export const zTrailMarketingMediaKind = z.enum(['image', 'video']);
+
+/**
+ * Whether a person or an agent supplied the file (`upload`) or a connected generator made it (`generated`).
+ */
+export const zTrailMarketingMediaSource = z.enum(['upload', 'generated']);
+
+/**
+ * An image or a video a trail's marketing can carry. Its `url` is public — anyone holding it can fetch the file, which is what lets Slack, an email client or a social platform show it — and stays the same for as long as the media is not archived.
+ */
+export const zTrailMarketingMedia = z.object({
+    id: z.string(),
+    url: z.url(),
+    kind: zTrailMarketingMediaKind,
+    filename: z.string(),
+    mimeType: z.string(),
+    sizeBytes: z.int(),
+    source: zTrailMarketingMediaSource,
+    createdBy: z.string(),
+    createdAt: z.iso.datetime(),
+    archivedAt: z.iso.datetime().nullable()
+});
+
+/**
+ * The trail's media, newest first. Archived media is left out.
+ */
+export const zListTrailMarketingMediaResponse = z.object({
+    data: z.array(zTrailMarketingMedia)
+});
+
+/**
+ * Body for `POST /api/admin/trails/{handle}/marketing-media`. Exactly one of `contentBase64` / `url` is required.
+ */
+export const zCreateTrailMarketingMediaRequest = z.object({
+    contentBase64: z.string().optional(),
+    url: z.url().optional(),
+    filename: z.string().max(200).optional(),
+    mimeType: z.string().max(100).optional()
 });
 
 /**
@@ -7032,6 +7075,11 @@ export const zMilestoneId = z.string().min(1).max(64).regex(/^[0-9a-fA-F-]{32,36
  * The marketing asset's id (`TrailMarketingAsset.id`).
  */
 export const zMarketingAssetId = z.string().min(1).max(64).regex(/^[0-9a-fA-F-]{32,36}$/);
+
+/**
+ * The media's id (`TrailMarketingMedia.id`).
+ */
+export const zMarketingMediaId = z.string().min(1).max(64).regex(/^[0-9a-fA-F-]{32,36}$/);
 
 /**
  * The contact list's id (`MarketingList.id`).
@@ -9501,6 +9549,48 @@ export const zListTrailMarketingResultsPath = z.object({
  * Each delivered asset's results, oldest delivery first
  */
 export const zListTrailMarketingResultsResponse2 = zListTrailMarketingResultsResponse;
+
+export const zListTrailMarketingMediaHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+export const zListTrailMarketingMediaPath = z.object({
+    handle: z.string().min(1).max(64).regex(/^(?:T-[0-9]+|[0-9a-fA-F-]{32,36})$/)
+});
+
+/**
+ * The trail's media
+ */
+export const zListTrailMarketingMediaResponse2 = zListTrailMarketingMediaResponse;
+
+export const zCreateTrailMarketingMediaBody = zCreateTrailMarketingMediaRequest;
+
+export const zCreateTrailMarketingMediaHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+export const zCreateTrailMarketingMediaPath = z.object({
+    handle: z.string().min(1).max(64).regex(/^(?:T-[0-9]+|[0-9a-fA-F-]{32,36})$/)
+});
+
+/**
+ * The new media
+ */
+export const zCreateTrailMarketingMediaResponse = zTrailMarketingMedia;
+
+export const zArchiveTrailMarketingMediaHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+export const zArchiveTrailMarketingMediaPath = z.object({
+    handle: z.string().min(1).max(64).regex(/^(?:T-[0-9]+|[0-9a-fA-F-]{32,36})$/),
+    mediaId: z.string().min(1).max(64).regex(/^[0-9a-fA-F-]{32,36}$/)
+});
+
+/**
+ * The archived media
+ */
+export const zArchiveTrailMarketingMediaResponse = zTrailMarketingMedia;
 
 export const zListMarketingListsHeaders = z.object({
     'X-Project-Id': z.string().optional()
