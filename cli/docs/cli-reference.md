@@ -145,7 +145,6 @@ shipeasy metrics events list [options]
 | Option | | Description |
 | --- | --- | --- |
 | `--q <value>` | optional | Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy metrics events create`
 
@@ -177,10 +176,6 @@ shipeasy metrics events get [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque event id (`evt_…`) or the event's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy metrics events update`
 
 Update an event
@@ -211,10 +206,6 @@ shipeasy metrics events archive [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque event id (`evt_…`) or the event's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy metrics events approve`
 
 Approve a pending event
@@ -244,7 +235,6 @@ shipeasy metrics list [options]
 | Option | | Description |
 | --- | --- | --- |
 | `--q <value>` | optional | Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy metrics create`
 
@@ -283,10 +273,6 @@ shipeasy metrics show [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque metric id (`met_…`) or the metric's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy metrics update`
 
 Update a metric
@@ -324,10 +310,6 @@ shipeasy metrics archive [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque metric id (`met_…`) or the metric's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy metrics experiments`
 
 List experiments using a metric
@@ -340,10 +322,6 @@ shipeasy metrics experiments [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque metric id (`met_…`) or the metric's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy metrics unarchive`
 
 Unarchive a metric
@@ -355,10 +333,6 @@ shipeasy metrics unarchive [options] <id>
 | Argument | | Description |
 | --- | --- | --- |
 | `id` | required | Stable opaque metric id (`met_…`) or the metric's `name`. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy metrics series`
 
@@ -417,7 +391,6 @@ shipeasy ops activity list [options]
 | `--since <value>` | optional | Only entries strictly after this ISO-8601 instant. |
 | `--until <value>` | optional | Only entries strictly before this ISO-8601 instant. |
 | `--limit <value>` | optional | Maximum entries to return (1-200). Defaults to 100. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy ops agents`
 
@@ -435,10 +408,6 @@ List connected AI agents
 shipeasy ops agents list [options]
 ```
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy ops alerts`
 
 Alert rules: the metric-threshold definitions the analysis cron evaluates each run.
@@ -455,10 +424,6 @@ List Slack channels
 shipeasy ops alerts channels [options]
 ```
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy ops alerts list`
 
 List alert rules
@@ -470,7 +435,6 @@ shipeasy ops alerts list [options]
 | Option | | Description |
 | --- | --- | --- |
 | `--q <value>` | optional | Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops alerts create`
 
@@ -557,10 +521,6 @@ shipeasy ops alerts archive [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque alert-rule id (`ar_…`) or the rule's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy ops attachments`
 
 Screenshots, recordings, and files attached to a bug or feature request — the evidence a QA lane captures at verification time.
@@ -605,28 +565,24 @@ Brain status and seeding guide
 shipeasy ops brain status [options]
 ```
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy ops brain search`
 
 Search the project brain
 
 ```bash
-shipeasy ops brain search [options] <q>
+shipeasy ops brain search [options] [q]
 ```
 
 | Argument | | Description |
 | --- | --- | --- |
-| `q` | required | — |
+| `q` | optional | Free-text query, e.g. `checkout retry`. |
 
 | Option | | Description |
 | --- | --- | --- |
-| `--q <value>` | optional | Free-text query, e.g. `checkout retry`. |
 | `--type <value>` | optional | Only notes of this type. |
 | `--limit <value>` | optional | Maximum notes to return (1-100). Defaults to 20. |
-| `--data <value>` | optional | Request body as a JSON object. |
+| `--status <value>` | optional | Only notes in this status, or `all` for every status. By default `stub` and `merged` notes are left out: neither is an answer. |
+| `--item <value>` | optional | The ops item you are working (`42`), so the team can see which work the search was for. |
 
 #### `shipeasy ops brain get`
 
@@ -638,12 +594,11 @@ shipeasy ops brain get [options] <slug>
 
 | Argument | | Description |
 | --- | --- | --- |
-| `slug` | required | — |
+| `slug` | required | The note's slug: `flag/checkout`, `item/42`, `file/apps/web/src/a.ts`, `checkout-retry-policy`. |
 
 | Option | | Description |
 | --- | --- | --- |
-| `--slug <value>` | optional | The note's slug: `flag/checkout`, `item/42`, `file/apps/web/src/a.ts`, `checkout-retry-policy`. |
-| `--data <value>` | optional | Request body as a JSON object. |
+| `--item <value>` | optional | The ops item you are working (`42`), so the team can see which work the note was read for. |
 
 #### `shipeasy ops brain coverage`
 
@@ -658,7 +613,6 @@ shipeasy ops brain coverage [options]
 | `--topic <value>` | optional | The subject to check, e.g. `checkout retries`. Pass this or `slug`; with neither, the whole brain is checked (its newest 300 notes). |
 | `--slug <value>` | optional | Check a note and its neighbourhood instead of a search. |
 | `--depth <value>` | optional | Hops around the matches to include (0-2). Defaults to 1. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops brain graph`
 
@@ -673,7 +627,6 @@ shipeasy ops brain graph [options]
 | `--slug <value>` | optional | The note to start from. |
 | `--depth <value>` | optional | Hops to follow (1-4). Defaults to 2. |
 | `--limit <value>` | optional | Maximum notes (1-300). Defaults to 100. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops brain sources`
 
@@ -686,11 +639,10 @@ shipeasy ops brain sources [options]
 | Option | | Description |
 | --- | --- | --- |
 | `--limit <value>` | optional | Maximum sources (1-200). Defaults to 50. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops brain ingest`
 
-Teach the brain
+Teach the brain what the work taught
 
 ```bash
 shipeasy ops brain ingest [options]
@@ -699,6 +651,48 @@ shipeasy ops brain ingest [options]
 | Option | | Description |
 | --- | --- | --- |
 | `--notes <value>` | optional | One to twenty notes, each reconciled into the note its title lands on. |
+
+#### `shipeasy ops brain brief`
+
+Read the brief before you change something
+
+```bash
+shipeasy ops brain brief [options]
+```
+
+| Option | | Description |
+| --- | --- | --- |
+| `--item <value>` | optional | The work the brief is for: an ops item (`42`, or its id) or a trail (`T-12`). |
+| `--task <value>` | optional | What you are about to do, in words, e.g. `retry failed card captures`. |
+| `--paths <value>` | optional | Repo paths you are about to touch, comma-separated — files, or a directory for everything under it (up to 10). |
+| `--limit <value>` | optional | Maximum notes (1-12). Defaults to 6. |
+
+#### `shipeasy ops brain decide`
+
+Record a decision the moment it is made
+
+```bash
+shipeasy ops brain decide [options] <title>
+```
+
+| Argument | | Description |
+| --- | --- | --- |
+| `title` | required | The decision in one line, e.g. `Capture retries stop at 3`. It names the note: the same title again updates that decision instead of adding a second one. |
+
+| Option | | Description |
+| --- | --- | --- |
+| `--chosen <value>` | optional | What was chosen. Defaults to the title. |
+| `--question <value>` | optional | What needed deciding, e.g. `How many times should capture retry?`. |
+| `--why <value>` | optional | The reason for the call, in the decider's words. A decision without one is flagged for a person to fill in. |
+| `--rejected <value>` | optional | The alternatives turned down — each a label (`No retry`) or `{"label": "Retry until success", "why": "double charges"}`. (repeatable) |
+| `--by <value>` | optional | Who made the call — an email or a name. Defaults to the caller. When a person decided in your session, name the person. |
+| `--item <value>` | optional | The ops item it was made on — its number (`42`) or id. Ties the decision to that item, and makes it count as the item's record. |
+| `--trail <value>` | optional | The trail it was made on, e.g. `T-3`. |
+| `--about <value>` | optional | What it concerns, so the decision is handed to whoever touches those next: `flag/checkout`, a repo path (`apps/web/src/retry.ts`), `#42`, or a concept by name (`Idempotency key`). (repeatable) |
+| `--supersedes <value>` | optional | Slugs or titles of earlier decisions this one replaces. They are kept as history and marked superseded. (repeatable) |
+| `--tags <value>` | optional | The project's own tags (see `tags list`). Any tag the project does not have comes back in `dropped.tags`. |
+| `--as-of <value>` | optional | When it was decided, as an ISO date (`2026-12-25`) or date-time. Defaults to now. |
+| `--slug <value>` | optional | Update THIS existing decision in place rather than the one the title names. Fields left out keep their value, so adding a reason takes only `slug`, `title` and `why`. |
 
 ### `shipeasy ops checklist`
 
@@ -719,10 +713,6 @@ shipeasy ops checklist list [options] <handle>
 | Argument | | Description |
 | --- | --- | --- |
 | `handle` | required | Per-project item number (e.g. `7`) or the full ops item id. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops checklist add`
 
@@ -775,10 +765,6 @@ shipeasy ops checklist archive [options] <handle> <itemId>
 | `handle` | required | Per-project item number (e.g. `7`) or the full ops item id. |
 | `itemId` | required | The checklist line id (from `list`, `add` or `ops get` → `checklist`). |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy ops comments`
 
 Comments on a queue item — the discussion thread that hangs off any bug, feature request, or auto-filed error/alert ticket.
@@ -798,10 +784,6 @@ shipeasy ops comments list [options] <handle>
 | Argument | | Description |
 | --- | --- | --- |
 | `handle` | required | Per-project item number (e.g. `7`) or the full ops item id. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops comments create`
 
@@ -859,7 +841,6 @@ shipeasy ops fired-alerts list [options]
 | Option | | Description |
 | --- | --- | --- |
 | `--status <value>` | optional | Filter by lifecycle state. Defaults to `active` (currently firing); `all` returns every status. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops fired-alerts update`
 
@@ -890,10 +871,6 @@ shipeasy ops fired-alerts relax-options [options] <id>
 | Argument | | Description |
 | --- | --- | --- |
 | `id` | required | The fired alert's id (or its ops item number). |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops fired-alerts noise`
 
@@ -931,10 +908,6 @@ shipeasy ops investigations list [options] <handle>
 | Argument | | Description |
 | --- | --- | --- |
 | `handle` | required | Per-project item number (e.g. `7`) or the full ops item id. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops investigations create`
 
@@ -1024,7 +997,6 @@ shipeasy ops memory search [options]
 | `--trail <value>` | optional | A trail — its handle (e.g. `T-12`) or full id. Its title, intent and goal become the query; its own entries and its items' are excluded. |
 | `--kind <value>` | optional | Only entries of this kind. |
 | `--limit <value>` | optional | Maximum entries to return (1-50). Defaults to 10. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy ops qa-notes`
 
@@ -1049,7 +1021,6 @@ shipeasy ops qa-notes list [options] <handle>
 | Option | | Description |
 | --- | --- | --- |
 | `--kind <value>` | optional | Only notes of this kind. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops qa-notes create`
 
@@ -1093,7 +1064,6 @@ shipeasy ops qa-questions list [options] <handle>
 | Option | | Description |
 | --- | --- | --- |
 | `--status <value>` | optional | Only questions in this status. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops qa-questions ask`
 
@@ -1153,7 +1123,6 @@ shipeasy ops questions list [options] <handle>
 | Option | | Description |
 | --- | --- | --- |
 | `--status <value>` | optional | Filter by question status, or `all` (the default). |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops questions ask`
 
@@ -1189,7 +1158,7 @@ shipeasy ops questions answer [options] <handle> <questionId>
 
 | Option | | Description |
 | --- | --- | --- |
-| `--selected <value>` | optional | The option labels picked — exactly one for a single-select question (unless answering only with `other`), one or more for `multiSelect`. A platform action option (`action` set) is picked alone. |
+| `--selected <value>` | optional | The option labels picked — exactly one for a single-select question (unless answering only with `other`), one or more for `multiSelect`. A platform action option (`action` set) is picked alone. (repeatable) |
 | `--other <value>` | optional | A free-text "Other" answer — or, sent with a platform action option, the note that action posts on the item. |
 
 #### `shipeasy ops questions cancel`
@@ -1204,10 +1173,6 @@ shipeasy ops questions cancel [options] <handle> <questionId>
 | --- | --- | --- |
 | `handle` | required | Per-project item number (e.g. `7`) or the full ops item id, or a trail handle (e.g. `T-12`) for a question on a trail. |
 | `questionId` | required | The question id (from `ask` or `list`). |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy ops review-agents`
 
@@ -1224,10 +1189,6 @@ List review agents
 ```bash
 shipeasy ops review-agents list [options]
 ```
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops review-agents create`
 
@@ -1289,10 +1250,6 @@ shipeasy ops review-agents archive [options] <agentId>
 | --- | --- | --- |
 | `agentId` | required | The review agent's id or key. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy ops routing-rules`
 
 Tag automation rules — the project's "when an item carries tag X, do Y" settings.
@@ -1308,10 +1265,6 @@ List tag automation rules
 ```bash
 shipeasy ops routing-rules list [options]
 ```
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops routing-rules create`
 
@@ -1349,10 +1302,6 @@ Show the merge gates
 ```bash
 shipeasy ops trail-gates get [options]
 ```
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy ops trail-gates set`
 
@@ -1512,7 +1461,6 @@ shipeasy ops list [options]
 | `--owner <value>` | optional | Narrow to items owned by one person OR one agent. Matches a person by `users.id`, email, or display name, and an agent by connector id, display name, or kebab-case handle — e.g. `owner=Claude` or `owner=alice@acme.dev`. Case-insensitive exact match. |
 | `--reporter <value>` | optional | Narrow to items filed by one reporter — an email, matched case-insensitive and exact against `reporterEmail`. Items with no reporter never match. While set, `status=all` also returns `pending_approval` items: public intake files every ticket as `pending_approval`, and a reporter must see the ticket they just filed. |
 | `--closed-since <value>` | optional | ISO-8601 timestamp. Items still being worked are always returned; `resolved` and `wont_fix` items only when they closed at or after this time (see `closedAt`). Combines with `status` like any other filter. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy ops create`
 
@@ -1623,7 +1571,6 @@ shipeasy ops get [options] <handle>
 | Option | | Description |
 | --- | --- | --- |
 | `--include <value>` | optional | `linked` inlines the content of every other member of the item's link group as `linkedItems`. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy ops update`
 
@@ -1737,7 +1684,7 @@ shipeasy ops notify [options]
 | --- | --- | --- |
 | `--title <value>` | optional | One-line headline of what's blocked. |
 | `--summary <value>` | optional | One sentence: why it can't be fixed in code. Renders markdown. |
-| `--steps <value>` | optional | Ordered steps the human should take to unblock — self-contained (the human reads only this card, not the agent's transcript), 3–6 steps, each naming the exact file, command, env var, or dashboard page. Renders markdown. |
+| `--steps <value>` | optional | Ordered steps the human should take to unblock — self-contained (the human reads only this card, not the agent's transcript), 3–6 steps, each naming the exact file, command, env var, or dashboard page. Renders markdown. (repeatable) |
 | `--href <value>` | optional | Dashboard-relative deep link to the related item. `null` is accepted and treated as "no link". |
 | `--dedupe-key <value>` | optional | Stable per-escalation key (e.g. `feedback:7`) so re-runs dedupe to one row. |
 
@@ -1756,10 +1703,6 @@ Show the current project
 ```bash
 shipeasy projects current [options]
 ```
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy projects upsert`
 
@@ -1840,7 +1783,6 @@ shipeasy tags list [options]
 | Option | | Description |
 | --- | --- | --- |
 | `--q <value>` | optional | Case-insensitive substring filter on the tag name. Omit to return every tag. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy tags get`
 
@@ -1854,10 +1796,6 @@ shipeasy tags get [options] <entityType> <entityId>
 | --- | --- | --- |
 | `entityType` | required | The kind of item — `ops`, `flag`, `config`, `killswitch`, `metric`, `error`, `alert_rule`, or `experiment`. |
 | `entityId` | required | The item's handle — an ops item's number (e.g. `7`) or id; a flag/config/killswitch/metric/alert rule/experiment's name or id; a tracked error's id. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy tags set`
 
@@ -1957,10 +1895,6 @@ shipeasy trails items remove [options] <handle> <itemHandle>
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `itemHandle` | required | The queue item's per-project number (e.g. `42`) or its full id. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy trails marketing`
 
 The emails, posts and ads a trail's marketing channels deliver.
@@ -1980,10 +1914,6 @@ shipeasy trails marketing list [options] <handle>
 | Argument | | Description |
 | --- | --- | --- |
 | `handle` | required | The trail's handle (`T-12`) or its id. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy trails marketing create`
 
@@ -2018,10 +1948,6 @@ shipeasy trails marketing get [options] <handle> <assetId>
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `assetId` | required | The marketing asset's id (`TrailMarketingAsset.id`). |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy trails marketing update`
 
 Edit a marketing asset
@@ -2054,10 +1980,6 @@ shipeasy trails marketing submit [options] <handle> <assetId>
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `assetId` | required | The marketing asset's id (`TrailMarketingAsset.id`). |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy trails marketing request-changes`
 
 Ask for changes to a marketing asset
@@ -2088,10 +2010,6 @@ shipeasy trails marketing approve [options] <handle> <assetId>
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `assetId` | required | The marketing asset's id (`TrailMarketingAsset.id`). |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy trails marketing cancel`
 
 Cancel a marketing asset
@@ -2105,10 +2023,6 @@ shipeasy trails marketing cancel [options] <handle> <assetId>
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `assetId` | required | The marketing asset's id (`TrailMarketingAsset.id`). |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy trails marketing deliver`
 
 Deliver a marketing asset now
@@ -2121,10 +2035,6 @@ shipeasy trails marketing deliver [options] <handle> <assetId>
 | --- | --- | --- |
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `assetId` | required | The marketing asset's id (`TrailMarketingAsset.id`). |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy trails marketing mark-delivered`
 
@@ -2158,10 +2068,6 @@ shipeasy trails marketing preview [options] <handle> <assetId>
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `assetId` | required | The marketing asset's id (`TrailMarketingAsset.id`). |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy trails marketing results`
 
 Read each delivered asset's results
@@ -2173,10 +2079,6 @@ shipeasy trails marketing results [options] <handle>
 | Argument | | Description |
 | --- | --- | --- |
 | `handle` | required | The trail's handle (`T-12`) or its id. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy trails marketing-lists`
 
@@ -2193,10 +2095,6 @@ List contact lists
 ```bash
 shipeasy trails marketing-lists list [options]
 ```
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy trails marketing-lists upload`
 
@@ -2228,10 +2126,6 @@ shipeasy trails marketing-lists archive [options] <listId>
 | --- | --- | --- |
 | `listId` | required | The contact list's id (`MarketingList.id`). |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy trails marketing-media`
 
 Images and videos a trail's marketing uses: uploaded, fetched from a URL, or generated by the project's connected media generator (Higgsfield, on the project's own key and inside the spend limits a person set).
@@ -2251,10 +2145,6 @@ shipeasy trails marketing-media list [options] <handle>
 | Argument | | Description |
 | --- | --- | --- |
 | `handle` | required | The trail's handle (`T-12`) or its id. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy trails marketing-media upload`
 
@@ -2288,10 +2178,6 @@ shipeasy trails marketing-media archive [options] <handle> <mediaId>
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `mediaId` | required | The media's id (`TrailMarketingMedia.id`). |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy trails marketing-media generations`
 
 List a trail's media generations
@@ -2303,10 +2189,6 @@ shipeasy trails marketing-media generations [options] <handle>
 | Argument | | Description |
 | --- | --- | --- |
 | `handle` | required | The trail's handle (`T-12`) or its id. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy trails marketing-media generate`
 
@@ -2343,10 +2225,6 @@ shipeasy trails marketing-media generation [options] <handle> <generationId>
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `generationId` | required | The generation's id (`TrailMarketingGeneration.id`). |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy trails marketing-media generator`
 
 Get the project's media generator
@@ -2354,10 +2232,6 @@ Get the project's media generator
 ```bash
 shipeasy trails marketing-media generator [options]
 ```
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy trails milestones`
 
@@ -2419,10 +2293,6 @@ shipeasy trails milestones remove [options] <handle> <milestoneId>
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `milestoneId` | required | The milestone's id (`TrailMilestone.id`). |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy trails resources`
 
 The flags, configs, kill switches, experiments, metrics, alert rules, events and i18n keys a trail ships or depends on, each with a role (`ships_behind`, `rollback`, `measures`, `guards`, `copy`, `touched`) and its live state.
@@ -2442,10 +2312,6 @@ shipeasy trails resources list [options] <handle>
 | Argument | | Description |
 | --- | --- | --- |
 | `handle` | required | The trail's handle (`T-12`) or its id. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy trails resources add`
 
@@ -2478,10 +2344,6 @@ shipeasy trails resources remove [options] <handle> <id>
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `id` | required | The trail's link to the resource (`TrailResource.id`), not the entity's own id. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy trails list`
 
 List trails
@@ -2505,7 +2367,6 @@ shipeasy trails list [options]
 | `--sort <value>` | optional | A column id, `-` prefixed for descending (`-updated`). An unknown column is a `400`. |
 | `--cursor <value>` | optional | Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page. |
 | `--limit <value>` | optional | Page size (1–200). A page shorter than `limit` is the last one. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy trails create`
 
@@ -2526,7 +2387,7 @@ shipeasy trails create [options] <title>
 | `--priority <value>` | optional | Initial triage priority, or `null`. |
 | `--owner-id <value>` | optional | The `users.id` of the person to own the trail, or `null`. |
 | `--owner-connector-id <value>` | optional | The agent connector to own the trail, or `null`. |
-| `--repos <value>` | optional | Repos (`owner/repo`) the trail may open changes in. |
+| `--repos <value>` | optional | Repos (`owner/repo`) the trail may open changes in. (repeatable) |
 | `--origin-item <value>` | optional | Ship this: a queue item (number or id) to create the trail from. Its description seeds `body` when that is omitted, and it becomes the trail's first item with source `origin`. |
 | `--start-date <value>` | optional | The calendar day work starts (`YYYY-MM-DD`), or `null`. |
 | `--target-date <value>` | optional | The calendar day the trail is meant to ship by (`YYYY-MM-DD`), or `null`. |
@@ -2550,7 +2411,6 @@ shipeasy trails get [options] <handle>
 | Option | | Description |
 | --- | --- | --- |
 | `--files <value>` | optional | Include each merged change's full `changedFiles` list. Omitted, `changedFiles` is `null`. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy trails update`
 
@@ -2572,7 +2432,7 @@ shipeasy trails update [options] <handle>
 | `--priority <value>` | optional | Triage priority; `null` clears it. |
 | `--owner-id <value>` | optional | The `users.id` of the person owner; `null` unassigns. |
 | `--owner-connector-id <value>` | optional | The agent connector owner; `null` unassigns. |
-| `--repos <value>` | optional | Replaces the trail's repo scope. |
+| `--repos <value>` | optional | Replaces the trail's repo scope. (repeatable) |
 | `--start-date <value>` | optional | The calendar day work starts (`YYYY-MM-DD`); `null` clears it. |
 | `--target-date <value>` | optional | The calendar day the trail is meant to ship by (`YYYY-MM-DD`); `null` clears it. |
 | `--health <value>` | optional | Set the health by hand; `null` goes back to the derived health. |
@@ -2607,10 +2467,6 @@ shipeasy trails reopen [options] <handle>
 | --- | --- | --- |
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy trails link-pr`
 
 Link a pull request to a trail
@@ -2643,7 +2499,6 @@ shipeasy trails unlink-pr [options] <handle>
 | Option | | Description |
 | --- | --- | --- |
 | `--pr-url <value>` | optional | The pull request's URL. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy trails start`
 
@@ -2735,10 +2590,6 @@ shipeasy trails plan-revisions [options] <handle>
 | --- | --- | --- |
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy trails timeline`
 
 Read a trail's timeline
@@ -2756,7 +2607,6 @@ shipeasy trails timeline [options] <handle>
 | `--before <value>` | optional | ISO-8601 time; only events strictly before it (the `next` of the previous page). |
 | `--limit <value>` | optional | Most events to return (1-200). Defaults to 50. |
 | `--decisions <value>` | optional | Only the decisions. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy trails release-facts`
 
@@ -2773,7 +2623,6 @@ shipeasy trails release-facts [options] <handle>
 | Option | | Description |
 | --- | --- | --- |
 | `--proxy <value>` | optional | What to read the traffic from — `metric:<key>`, `event:<name>` or `flag:<key>`. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy trails pause-rollout`
 
@@ -2987,10 +2836,6 @@ shipeasy trails confirm-suspect [options] <handle> <suspectId>
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `suspectId` | required | The suspect id (from `trails get`). |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ### `shipeasy trails reject-suspect`
 
 Reject a suspected regression
@@ -3003,10 +2848,6 @@ shipeasy trails reject-suspect [options] <handle> <suspectId>
 | --- | --- | --- |
 | `handle` | required | The trail's handle (`T-12`) or its id. |
 | `suspectId` | required | The suspect id (from `trails get`). |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ## `shipeasy release`
 
@@ -3037,7 +2878,6 @@ shipeasy release configs list [options]
 | `--limit <value>` | optional | Page size (1–500). Defaults to 100. |
 | `--cursor <value>` | optional | Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page. |
 | `--q <value>` | optional | Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release configs create`
 
@@ -3073,10 +2913,6 @@ shipeasy release configs get [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque config id (`cfg_…`) or the config's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy release configs update`
 
 Update a dynamic config
@@ -3109,10 +2945,6 @@ shipeasy release configs archive [options] <id>
 | Argument | | Description |
 | --- | --- | --- |
 | `id` | required | Stable opaque config id (`cfg_…`) or the config's `name`. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release configs update-schema`
 
@@ -3159,7 +2991,6 @@ shipeasy release experiments universes list [options]
 | `--limit <value>` | optional | Page size (1–500). Defaults to 100. |
 | `--cursor <value>` | optional | Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page. |
 | `--q <value>` | optional | Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ##### `shipeasy release experiments universes create`
 
@@ -3214,10 +3045,6 @@ shipeasy release experiments universes archive [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque universe id (`uni_…`) or the universe's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy release experiments list`
 
 List experiments
@@ -3232,7 +3059,6 @@ shipeasy release experiments list [options]
 | `--cursor <value>` | optional | Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page. |
 | `--status <value>` | optional | Filter by lifecycle status. Pass `archived` to return the archive tab; any other value (or omitting it) returns the non-archived experiments. |
 | `--q <value>` | optional | Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release experiments create`
 
@@ -3283,10 +3109,6 @@ shipeasy release experiments get [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque experiment id (`exp_…`) or the experiment's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy release experiments update`
 
 Update an experiment
@@ -3336,10 +3158,6 @@ shipeasy release experiments archive [options] <id>
 | Argument | | Description |
 | --- | --- | --- |
 | `id` | required | Stable opaque experiment id (`exp_…`) or the experiment's `name`. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release experiments start`
 
@@ -3405,10 +3223,6 @@ shipeasy release experiments results [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque experiment id (`exp_…`) or the experiment's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy release experiments timeseries`
 
 Get analysis timeseries
@@ -3424,7 +3238,6 @@ shipeasy release experiments timeseries [options] <id>
 | Option | | Description |
 | --- | --- | --- |
 | `--metric <value>` | optional | Optional metric name to filter the series. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release experiments reanalyze`
 
@@ -3437,10 +3250,6 @@ shipeasy release experiments reanalyze [options] <id>
 | Argument | | Description |
 | --- | --- | --- |
 | `id` | required | Stable opaque experiment id (`exp_…`) or the experiment's `name`. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release experiments readout-create`
 
@@ -3457,7 +3266,7 @@ shipeasy release experiments readout-create [options] <id>
 | Option | | Description |
 | --- | --- | --- |
 | `--kind <value>` | optional | Why the snapshot is being minted — `manual` ("Share readout"), or automatically on `ship` / `stop`. |
-| `--acknowledged-caveat-ids <value>` | optional | Ids of the open caveats the caller ticked (decision-gating acknowledgment). Unlisted caveats are stored as unacknowledged. |
+| `--acknowledged-caveat-ids <value>` | optional | Ids of the open caveats the caller ticked (decision-gating acknowledgment). Unlisted caveats are stored as unacknowledged. (repeatable) |
 | `--require-all-acknowledged <value>` | optional | When `true`, refuse (`422`) to mint while any open caveat is not listed in `acknowledgedCaveatIds` — server-side ship gating. |
 
 #### `shipeasy release experiments readout-get`
@@ -3472,10 +3281,6 @@ shipeasy release experiments readout-get [options] <id> <readoutId>
 | --- | --- | --- |
 | `id` | required | Stable opaque experiment id (`exp_…`) or the experiment's `name`. |
 | `readoutId` | required | Readout snapshot id, as returned by `createExperimentReadout`. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ### `shipeasy release flags`
 
@@ -3504,7 +3309,6 @@ shipeasy release flags attributes list [options]
 | Option | | Description |
 | --- | --- | --- |
 | `--q <value>` | optional | Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ##### `shipeasy release flags attributes create`
 
@@ -3521,7 +3325,7 @@ shipeasy release flags attributes create [options] <name>
 | Option | | Description |
 | --- | --- | --- |
 | `--type <value>` | optional | Declared value type of a targeting attribute. |
-| `--enum-values <value>` | optional | Allowed values when `type` is `enum` (required in that case — 422 otherwise); `null` for non-enum types. |
+| `--enum-values <value>` | optional | Allowed values when `type` is `enum` (required in that case — 422 otherwise); `null` for non-enum types. (repeatable) |
 | `--required <value>` | optional | Whether the attribute must be present on the evaluation context. |
 | `--description <value>` | optional | Optional human note shown in the dashboard. |
 | `--sdk-path <value>` | optional | Optional dotted path the SDK reads the value from. |
@@ -3538,10 +3342,6 @@ shipeasy release flags attributes get [options] <id>
 | --- | --- | --- |
 | `id` | required | The attribute id. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 ##### `shipeasy release flags attributes update`
 
 Update a targeting attribute
@@ -3557,7 +3357,7 @@ shipeasy release flags attributes update [options] <id>
 | Option | | Description |
 | --- | --- | --- |
 | `--type <value>` | optional | Declared value type of a targeting attribute. |
-| `--enum-values <value>` | optional | Replacement allowed values (for `enum`), or `null` to clear. |
+| `--enum-values <value>` | optional | Replacement allowed values (for `enum`), or `null` to clear. (repeatable) |
 | `--required <value>` | optional | Whether the attribute must be present on the evaluation context. |
 | `--description <value>` | optional | Optional human note shown in the dashboard. |
 | `--sdk-path <value>` | optional | Optional dotted path the SDK reads the value from. |
@@ -3573,10 +3373,6 @@ shipeasy release flags attributes archive [options] <id>
 | Argument | | Description |
 | --- | --- | --- |
 | `id` | required | The attribute id. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release flags templates`
 
@@ -3598,7 +3394,6 @@ shipeasy release flags templates list [options]
 | --- | --- | --- |
 | `--q <value>` | optional | Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything. |
 | `--query <value>` | optional | Deprecated alias for `q`, kept working for one release. Prefer `q`. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ##### `shipeasy release flags templates create`
 
@@ -3631,10 +3426,6 @@ shipeasy release flags templates get [options] <id>
 | Argument | | Description |
 | --- | --- | --- |
 | `id` | required | Built-in slug (`country`) or customer template id (`gtpl_…`). |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ##### `shipeasy release flags templates update`
 
@@ -3669,10 +3460,6 @@ shipeasy release flags templates archive [options] <id>
 | --- | --- | --- |
 | `id` | required | Customer template id (`gtpl_…`) or its `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy release flags list`
 
 List feature gates
@@ -3686,7 +3473,6 @@ shipeasy release flags list [options]
 | `--limit <value>` | optional | Page size (1–500). Defaults to 100. |
 | `--cursor <value>` | optional | Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page. |
 | `--q <value>` | optional | Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release flags create`
 
@@ -3727,10 +3513,6 @@ shipeasy release flags get [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque gate id (`gat_…`) or the gate's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy release flags update`
 
 Update a feature gate
@@ -3769,10 +3551,6 @@ shipeasy release flags archive [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque gate id (`gat_…`) or the gate's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy release flags enable`
 
 Enable a gate
@@ -3785,10 +3563,6 @@ shipeasy release flags enable [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque gate id (`gat_…`) or the gate's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy release flags disable`
 
 Disable a gate
@@ -3800,10 +3574,6 @@ shipeasy release flags disable [options] <id>
 | Argument | | Description |
 | --- | --- | --- |
 | `id` | required | Stable opaque gate id (`gat_…`) or the gate's `name`. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release flags activity`
 
@@ -3820,7 +3590,6 @@ shipeasy release flags activity [options] <id>
 | Option | | Description |
 | --- | --- | --- |
 | `--limit <value>` | optional | Max rows to return (1–100). Defaults to 20. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release flags whitelist`
 
@@ -3833,10 +3602,6 @@ shipeasy release flags whitelist [options] <id>
 | Argument | | Description |
 | --- | --- | --- |
 | `id` | required | Stable opaque gate id (`gat_…`) or the gate's `name`. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release flags whitelist-add`
 
@@ -3853,7 +3618,7 @@ shipeasy release flags whitelist-add [options] <id>
 | Option | | Description |
 | --- | --- | --- |
 | `--attr <value>` | optional | Identity attribute to match on. Only honoured when the gate has no whitelist yet (this call creates it); passing an attribute that disagrees with an existing whitelist is a 409 rather than a silent re-key of the entries already there. |
-| `--entries <value>` | optional | Identities to admit. Already-listed entries are skipped, so the call is idempotent. |
+| `--entries <value>` | optional | Identities to admit. Already-listed entries are skipped, so the call is idempotent. (repeatable) |
 
 #### `shipeasy release flags whitelist-set`
 
@@ -3870,7 +3635,7 @@ shipeasy release flags whitelist-set [options] <id>
 | Option | | Description |
 | --- | --- | --- |
 | `--attr <value>` | optional | Identity attribute to match on. Defaults to the whitelist's current attribute, or `email` when the gate has no whitelist yet. |
-| `--entries <value>` | optional | The complete whitelist after the call. Pass `[]` to remove the whitelist from the gate entirely. |
+| `--entries <value>` | optional | The complete whitelist after the call. Pass `[]` to remove the whitelist from the gate entirely. (repeatable) |
 
 #### `shipeasy release flags whitelist-remove`
 
@@ -3886,7 +3651,7 @@ shipeasy release flags whitelist-remove [options] <id>
 
 | Option | | Description |
 | --- | --- | --- |
-| `--entries <value>` | optional | Identities to stop admitting. Entries that aren't listed are skipped, so the call is idempotent. |
+| `--entries <value>` | optional | Identities to stop admitting. Entries that aren't listed are skipped, so the call is idempotent. (repeatable) |
 
 ### `shipeasy release killswitch`
 
@@ -3909,7 +3674,6 @@ shipeasy release killswitch list [options]
 | `--limit <value>` | optional | Page size (1–500). Defaults to 100. |
 | `--cursor <value>` | optional | Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page. |
 | `--q <value>` | optional | Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything. |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release killswitch create`
 
@@ -3942,10 +3706,6 @@ shipeasy release killswitch get [options] <id>
 | --- | --- | --- |
 | `id` | required | Stable opaque killswitch id (`ksw_…`) or the killswitch's `name`. |
 
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
-
 #### `shipeasy release killswitch update`
 
 Update a killswitch
@@ -3976,10 +3736,6 @@ shipeasy release killswitch archive [options] <id>
 | Argument | | Description |
 | --- | --- | --- |
 | `id` | required | Stable opaque killswitch id (`ksw_…`) or the killswitch's `name`. |
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 #### `shipeasy release killswitch set`
 
@@ -4058,10 +3814,6 @@ Show the current project
 ```bash
 shipeasy whoami [options]
 ```
-
-| Option | | Description |
-| --- | --- | --- |
-| `--data <value>` | optional | Request body as a JSON object. |
 
 ## `shipeasy setup`
 

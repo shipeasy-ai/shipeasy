@@ -4773,6 +4773,61 @@ export type TrailSummary = {
 export type TrailDiscoveredSource = 'origin' | 'finding' | 'agent' | 'person' | 'post_merge' | 'cleanup' | 'attached' | 'plan';
 
 /**
+ * A decision's record at a glance. `ops brain get <slug>` returns the full one (the question, each alternative's reason).
+ */
+export type BrainDecisionSummary = {
+    /**
+     * What was chosen, in one line.
+     */
+    chosen: string;
+    /**
+     * What was turned down, by label.
+     */
+    rejected: Array<string>;
+    /**
+     * The reason for the call. Null when nobody recorded one.
+     */
+    why: string | null;
+    /**
+     * Who made the call.
+     */
+    by: string | null;
+    /**
+     * When it was decided (epoch ms).
+     */
+    at: number;
+};
+
+/**
+ * One note worth reading before the work starts — a decision, a pitfall, a convention, a concept or a fact — with why it was picked.
+ */
+export type BrainBriefNote = {
+    /**
+     * Read the note in full with `ops brain get <slug>`.
+     */
+    slug: string;
+    /**
+     * The kind of knowledge. A brief never carries an entity note (an item, a file, a flag).
+     */
+    type: 'concept' | 'decision' | 'convention' | 'pitfall' | 'fact';
+    title: string;
+    /**
+     * One line an agent can act on.
+     */
+    summary: string;
+    /**
+     * On a decision note, what was chosen, over what and why. Null on every other type.
+     */
+    decision: BrainDecisionSummary | null;
+    /**
+     * Why it is in the brief, in words: `linked to apps/web/retry.ts`, `same topic: checkout`, `matches: retry, capture`.
+     */
+    because: string;
+    tags: Array<string>;
+    updatedAt: string;
+};
+
+/**
  * One queue item, any of the five types. Shared fields apply to all; `stepsToReproduce`/`actualResult`/`expectedResult` are bug-specific, `description`/`useCase` feature-specific. The auto-collected browser fields (page URL, user-agent, viewport) live under `context.browser` for bug/feature. `context` also carries the hydrated per-type payload for auto-filed `error`/`alert`/`measure_plan` tickets, `attachments` lists any uploaded files, and `related` gives deep links to the underlying resources.
  */
 export type GetOpsItemResponse = {
@@ -4911,6 +4966,10 @@ export type GetOpsItemResponse = {
      * ISO-8601 last-update timestamp.
      */
     updatedAt?: string;
+    /**
+     * The item's brain brief — up to five decisions, pitfalls and conventions tied to it, best first. Read them before you design; follow them, or say why not. Filled for an agent's read; empty for a person's and when the project's memory is off. `ops brain brief --item <n>` returns more.
+     */
+    brain: Array<BrainBriefNote>;
     [key: string]: unknown;
 };
 
@@ -5155,7 +5214,7 @@ export type AckOpsItemRequest = {
 };
 
 /**
- * Response for `POST /api/admin/ops/{handle}/ack` — the opened run.
+ * Response for `POST /api/admin/ops/{handle}/ack` — the opened run, and the item's brain brief.
  */
 export type AckOpsItemResponse = {
     /**
@@ -5190,6 +5249,10 @@ export type AckOpsItemResponse = {
      * ISO-8601 timestamp the run started (the ack time).
      */
     startedAt: string;
+    /**
+     * The item's brain brief — up to five decisions, pitfalls and conventions tied to it, best first. Read them before you design; follow them, or say why not. Empty for a human ack and when the project's memory is off. `ops brain brief --item <n>` returns more.
+     */
+    brain: Array<BrainBriefNote>;
 };
 
 /**
@@ -6242,6 +6305,14 @@ export type SearchBrainNotesResponse = {
          * How many links the note has.
          */
         degree: number;
+        /**
+         * The line that matched (with no query, the note's first line), at most 200 characters.
+         */
+        snippet: string;
+        /**
+         * On a decision note, what was chosen, over what and why. Null on every other type.
+         */
+        decision: BrainDecisionSummary | null;
     }>;
     /**
      * The search terms the query was reduced to.
@@ -6303,7 +6374,51 @@ export type BrainLink = {
 };
 
 /**
- * One note with its facts, its history and every link in and out.
+ * A decision note's record — what needed deciding, what was chosen, over what, why, by whom. The one kind of knowledge the code cannot show.
+ */
+export type BrainDecision = {
+    /**
+     * What needed deciding, as it was asked. Null when nobody recorded it.
+     */
+    question: string | null;
+    /**
+     * What was chosen, in one line.
+     */
+    chosen: string;
+    /**
+     * The chosen option's own description, or how the call was elaborated.
+     */
+    detail: string | null;
+    /**
+     * The alternatives that were turned down.
+     */
+    rejected: Array<{
+        label: string;
+        /**
+         * Why it was turned down, when that was said.
+         */
+        why: string | null;
+    }>;
+    /**
+     * The reason for the call. Null when nobody recorded one.
+     */
+    why: string | null;
+    /**
+     * Who made the call — an email, a name, or `autopilot`.
+     */
+    by: string | null;
+    /**
+     * When it was decided (epoch ms).
+     */
+    at: number;
+    /**
+     * How it was recorded: `question` — an answered `ops questions ask` question; `plan` — an approved trail plan; `agent` — an agent called `ops brain decide`; `person` — someone recorded it in the dashboard; `extracted` — read out of text sent in.
+     */
+    via: 'question' | 'plan' | 'agent' | 'person' | 'extracted';
+};
+
+/**
+ * One note with its facts, its history, a decision's record and every link in and out.
  */
 export type BrainNote = BrainNoteSummary & {
     /**
@@ -6340,6 +6455,25 @@ export type BrainNote = BrainNoteSummary & {
      * Outgoing links and backlinks.
      */
     links: Array<BrainLink>;
+    /**
+     * A decision note's record. Null on every other type, and on a decision written before records existed.
+     */
+    decision: BrainDecision | null;
+    /**
+     * What the decision was made on — the item (`item/42`) or trail (`trail/t-3`) it is tied to. Null when it is tied to no work.
+     */
+    decides: {
+        slug: string;
+        type: BrainNoteType;
+        title: string;
+    } | null;
+    /**
+     * The note that replaced this one. Read that one instead — this is history.
+     */
+    supersededBy: {
+        slug: string;
+        title: string;
+    } | null;
 };
 
 export type BrainCoverageGap = {
@@ -6452,7 +6586,7 @@ export type BrainEvidence = {
 
 export type IngestBrainNote = {
     /**
-     * Markdown. Optional markup: `type:: pitfall`, `summary:: one line`, `tags:: a, b` (the project's own tags), `key:: value` facts, typed links (`depends_on:: [[Billing]]`), `[[Other note]]`, `@gate:key`, `#42`, backticked repo paths.
+     * Markdown. Optional markup: `type:: pitfall`, `summary:: one line`, `tags:: a, b` (the project's own tags), `key:: value` facts, typed links (`depends_on:: [[Billing]]`), `[[Other note]]`, `@gate:key`, `#42`, backticked repo paths. Under `type:: decision`: `chosen::`, `question::`, `why::`, `by::` and one `rejected:: <label> — <why>` line per alternative.
      */
     text: string;
     title?: string;
@@ -6514,6 +6648,125 @@ export type IngestBrainResponse = {
      * Why extraction did not run, when it did not (`out_of_credits`, `no_model`, `disabled`).
      */
     pending?: string;
+};
+
+/**
+ * Response for `GET /api/admin/brain/brief`.
+ */
+export type BrainBrief = {
+    /**
+     * What the brief was asked for.
+     */
+    for: {
+        /**
+         * The item (`42`) or trail (`T-3`) the brief was built around.
+         */
+        item: string | null;
+        task: string | null;
+        /**
+         * The paths asked about, normalised. A directory ends in `/`.
+         */
+        paths: Array<string>;
+    };
+    /**
+     * Best first — linked through the graph, then sharing a project tag with the item, then matching the words. Empty when the project's memory is off.
+     */
+    notes: Array<BrainBriefNote>;
+};
+
+/**
+ * Body for `POST /api/admin/brain/decide`. Only `title` is required. An empty string on `question`, `why` or `by` clears it on an update.
+ */
+export type RecordBrainDecisionRequest = {
+    /**
+     * The decision in one line, e.g. `Capture retries stop at 3`. It names the note: the same title again updates that decision instead of adding a second one.
+     */
+    title: string;
+    /**
+     * What was chosen. Defaults to the title.
+     */
+    chosen?: string;
+    /**
+     * What needed deciding, e.g. `How many times should capture retry?`.
+     */
+    question?: string;
+    /**
+     * The reason for the call, in the decider's words. A decision without one is flagged for a person to fill in.
+     */
+    why?: string;
+    /**
+     * The alternatives turned down — each a label (`No retry`) or `{"label": "Retry until success", "why": "double charges"}`.
+     */
+    rejected?: Array<string | {
+        label: string;
+        why?: string | null;
+    }>;
+    /**
+     * Who made the call — an email or a name. Defaults to the caller. When a person decided in your session, name the person.
+     */
+    by?: string;
+    /**
+     * The ops item it was made on — its number (`42`) or id. Ties the decision to that item, and makes it count as the item's record.
+     */
+    item?: string | number;
+    /**
+     * The trail it was made on, e.g. `T-3`.
+     */
+    trail?: string;
+    /**
+     * What it concerns, so the decision is handed to whoever touches those next: `flag/checkout`, a repo path (`apps/web/src/retry.ts`), `#42`, or a concept by name (`Idempotency key`).
+     */
+    about?: Array<string>;
+    /**
+     * Slugs or titles of earlier decisions this one replaces. They are kept as history and marked superseded.
+     */
+    supersedes?: Array<string>;
+    /**
+     * The project's own tags (see `tags list`). Any tag the project does not have comes back in `dropped.tags`.
+     */
+    tags?: Array<string>;
+    /**
+     * When it was decided, as an ISO date (`2026-12-25`) or date-time. Defaults to now.
+     */
+    as_of?: string;
+    /**
+     * Update THIS existing decision in place rather than the one the title names. Fields left out keep their value, so adding a reason takes only `slug`, `title` and `why`.
+     */
+    slug?: string;
+};
+
+/**
+ * Response for `POST /api/admin/brain/decide` — the decision note and its record after the call.
+ */
+export type RecordBrainDecisionResponse = {
+    /**
+     * The decision note's slug.
+     */
+    slug: string;
+    title: string;
+    status: BrainNoteStatus;
+    /**
+     * `unchanged` — the note already said exactly this, or a stronger record (a person's) stands in its way; `decision` is then the one that stands, not the one sent.
+     */
+    action: 'created' | 'updated' | 'unchanged';
+    decision: BrainDecision;
+    /**
+     * Slugs of the decisions this call marked superseded.
+     */
+    superseded: Array<string>;
+    /**
+     * What was sent and not kept.
+     */
+    dropped: {
+        /**
+         * Tags the project does not have.
+         */
+        tags: Array<string>;
+        /**
+         * References that name nothing, with the reason: `item 99 (not found)`, `flag/nope (not found)`.
+         */
+        links: Array<string>;
+    };
 };
 
 /**
@@ -18796,6 +19049,14 @@ export type SearchBrainNotesData = {
          * Maximum notes to return (1-100). Defaults to 20.
          */
         limit?: number;
+        /**
+         * Only notes in this status, or `all` for every status. By default `stub` and `merged` notes are left out: neither is an answer.
+         */
+        status?: 'stub' | 'candidate' | 'active' | 'superseded' | 'merged' | 'all';
+        /**
+         * The ops item you are working (`42`), so the team can see which work the search was for.
+         */
+        item?: string;
     };
     url: '/api/admin/brain/notes';
 };
@@ -18844,6 +19105,10 @@ export type GetBrainNoteData = {
          * The note's slug: `flag/checkout`, `item/42`, `file/apps/web/src/a.ts`, `checkout-retry-policy`.
          */
         slug: string;
+        /**
+         * The ops item you are working (`42`), so the team can see which work the note was read for.
+         */
+        item?: string;
     };
     url: '/api/admin/brain/note';
 };
@@ -19092,6 +19357,121 @@ export type IngestBrainResponses = {
 };
 
 export type IngestBrainResponse2 = IngestBrainResponses[keyof IngestBrainResponses];
+
+export type GetBrainBriefData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query?: {
+        /**
+         * The work the brief is for: an ops item (`42`, or its id) or a trail (`T-12`).
+         */
+        item?: string;
+        /**
+         * What you are about to do, in words, e.g. `retry failed card captures`.
+         */
+        task?: string;
+        /**
+         * Repo paths you are about to touch, comma-separated — files, or a directory for everything under it (up to 10).
+         */
+        paths?: string;
+        /**
+         * Maximum notes (1-12). Defaults to 6.
+         */
+        limit?: number;
+    };
+    url: '/api/admin/brain/brief';
+};
+
+export type GetBrainBriefErrors = {
+    /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
+};
+
+export type GetBrainBriefError = GetBrainBriefErrors[keyof GetBrainBriefErrors];
+
+export type GetBrainBriefResponses = {
+    /**
+     * The brief
+     */
+    200: BrainBrief;
+};
+
+export type GetBrainBriefResponse = GetBrainBriefResponses[keyof GetBrainBriefResponses];
+
+export type RecordBrainDecisionData = {
+    body: RecordBrainDecisionRequest;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/admin/brain/decide';
+};
+
+export type RecordBrainDecisionErrors = {
+    /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The mutation conflicts with current state.
+     */
+    409: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
+};
+
+export type RecordBrainDecisionError = RecordBrainDecisionErrors[keyof RecordBrainDecisionErrors];
+
+export type RecordBrainDecisionResponses = {
+    /**
+     * The decision note and its record
+     */
+    200: RecordBrainDecisionResponse;
+};
+
+export type RecordBrainDecisionResponse2 = RecordBrainDecisionResponses[keyof RecordBrainDecisionResponses];
 
 export type GetOpsTrailData = {
     body?: never;

@@ -3,7 +3,7 @@
 // the generated sdk fns. Regenerate with `pnpm gen:cli`.
 import type { Command } from "commander";
 import * as api from "@shipeasy/openapi/client";
-import { type GenCtx, defineGroup, num, bool, str, strOrNull, list, json, clean } from "../commands/_gen-runtime.js";
+import { type GenCtx, defineGroup, num, bool, str, strOrNull, scalar, list, items, collect, json, clean } from "../commands/_gen-runtime.js";
 
 export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   const g_metrics = defineGroup(program, "metrics", { summary: "Metrics: the event-backed queries that drive tracking dashboards and experiment success / guardrail measurement.", help: "Metrics: the event-backed queries that drive tracking dashboards and\nexperiment success / guardrail measurement.\n\n**Definition.** Each metric pins one source event (`event_name`), one\naggregation, and (for `sum`/`avg`/quantile) a numeric value label. The\nquery is expressed as the DSL string (`query`, e.g. `sum(purchase, amount)`)\nor its typed IR (`query_ir`) — supply exactly one.\n\n**Identity.** Keyed by a stable `name` (single segment or `folder.name`).\nResolve endpoints accept the `id` or the `name`.\n\n**Deletion.** Archive (soft-delete). Blocked while the metric is attached\nto a running experiment — stop those first.", aliases: [] });
@@ -16,7 +16,7 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   const g_ops_agents = defineGroup(g_ops, "agents", { summary: "Connected AI agents — one per authenticated trigger connector (Claude / Cursor / Copilot).", help: "Connected AI agents — one per authenticated trigger connector (Claude /\nCursor / Copilot). The read-only roster behind agent assignment\nand the `ops ack` agent types: an AI ack (`ops ack <handle> --agent\n<type>`) requires the type to appear here, so this list is where an\n`AGENT_NOT_CONNECTED` error sends you.", aliases: [] });
   const g_ops_alerts = defineGroup(g_ops, "alerts", { summary: "Alert rules: the metric-threshold definitions the analysis cron evaluates each run.", help: "Alert rules: the metric-threshold definitions the analysis cron evaluates each run.\n\n**What fires.** Each rule binds a `metricId`, a `comparator` (`gt`/`gte`/`lt`/`lte`), and a `threshold`. On every cron pass the cron aggregates the metric over the trailing `windowHours` and raises an alert at `severity` when `value comparator threshold` holds.\n\n**Immutable metric.** The bound metric (and its aggregation) is fixed at create time — there is no update path for `metricId`. Tune `threshold`/`comparator`/`windowHours`/`severity`/`name`/`enabled` instead, or delete + recreate to repoint the rule at a different metric.\n\n**Delivery.** `notify` optionally targets a Slack channel and/or email for this rule; `null` falls back to the project's default notification settings. Slack targets require a connected Slack connector.", aliases: ["ar"] });
   const g_ops_attachments = defineGroup(g_ops, "attachments", { summary: "Screenshots, recordings, and files attached to a bug or feature request — the evidence a QA lane captures at verification time.", help: "Screenshots, recordings, and files attached to a bug or feature request —\nthe evidence a QA lane captures at verification time. Upload by base64\nbytes or a public https URL; append-only.", aliases: [] });
-  const g_ops_brain = defineGroup(g_ops, "brain", { summary: "The project brain — a knowledge graph of notes and typed links that grows on its own from the work (every item, trail, PR, file, flag and metric is a note, linked the moment anything mentions it) and from knowledge sent in, which is reconciled into what is already known: later and stronger sources rewrite weaker or older ones, and every rewrite keeps a revision.", help: "The project brain — a knowledge graph of notes and typed links that grows\non its own from the work (every item, trail, PR, file, flag and metric is\na note, linked the moment anything mentions it) and from knowledge sent\nin, which is reconciled into what is already known: later and stronger\nsources rewrite weaker or older ones, and every rewrite keeps a revision.\nSearch it before you design; teach it what you learned.", aliases: [] });
+  const g_ops_brain = defineGroup(g_ops, "brain", { summary: "The project brain — a knowledge graph of notes and typed links that grows on its own from the work (every item, trail, PR, file, flag and metric is a note, linked the moment anything mentions it) and from knowledge sent in, which is reconciled into what is already known: later and stronger sources rewrite weaker or older ones, and every rewrite keeps a revision.", help: "The project brain — a knowledge graph of notes and typed links that grows\non its own from the work (every item, trail, PR, file, flag and metric is\na note, linked the moment anything mentions it) and from knowledge sent\nin, which is reconciled into what is already known: later and stronger\nsources rewrite weaker or older ones, and every rewrite keeps a revision.\nThree habits: read the brief before you design or change something\n(`brief`), record a decision the moment a person makes one (`decide`),\nand teach it what the work taught before you close out (`ingest`).", aliases: [] });
   const g_ops_checklist = defineGroup(g_ops, "checklist", { summary: "The to-do checklist inside a feature or bug item — the things being implemented, kept in the item's body instead of in comments.", help: "The to-do checklist inside a feature or bug item — the things being\nimplemented, kept in the item's body instead of in comments. The dev (or a\ncoding agent) adds lines and ticks them `done` as they land; QA marks each\ndone line `verified`, or `returned` with a note that says what is still\nwrong, which hands it back to the dev. `ops get` carries the list as\n`checklist`, so an agent reads its work order with the item.", aliases: [] });
   const g_ops_comments = defineGroup(g_ops, "comments", { summary: "Comments on a queue item — the discussion thread that hangs off any bug, feature request, or auto-filed error/alert ticket.", help: "Comments on a queue item — the discussion thread that hangs off any bug,\nfeature request, or auto-filed error/alert ticket. Append a comment or read\nthe thread; one level of threaded replies via `parentId`.\n\n**Mentions.** `@teammate` in a body raises an in-app notification for that\nperson; `@shipeasy` asks Jarvis (the AI agent) to read the item and reply.\nComments authored by Jarvis carry `authorType: system`.", aliases: [] });
   const g_ops_fired_alerts = defineGroup(g_ops, "fired-alerts", { summary: "Fired alerts: the conditions the platform has actually raised — metric-rule crossings, armed kill switches, experiment SRM/peek guards, and guardrail breaches.", help: "Fired alerts: the conditions the platform has actually raised — metric-rule\ncrossings, armed kill switches, experiment SRM/peek guards, and guardrail\nbreaches. Raised only by the platform (UI killswitch handlers plus the\nworker analysis consumer and alerts cron), never filed by hand; deduped per\n`(source, dedupeKey)` with auto-resolve when the condition clears. This\nsurface lists them and triages one (status flip + person/agent owner). The\n*rules* that define metric-threshold alerts are the sibling alert-rules\nresource.", aliases: [] });
@@ -47,9 +47,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_metrics.command("list")
     .description("List metrics")
     .option("--q <value>", "Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listMetrics({ client, query: clean({ q: str(opts.q) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listMetrics({ client, query: clean({ q: str(opts.q) }) }) });
     });
   g_metrics.command("create")
     .description("Create a metric")
@@ -70,9 +69,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_metrics.command("show")
     .description("Get a metric")
     .argument("<id>", "Stable opaque metric id (`met_…`) or the metric's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getMetric({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getMetric({ client, path: { id: id } }) });
     });
   g_metrics.command("update")
     .description("Update a metric")
@@ -93,23 +91,20 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_metrics.command("archive")
     .description("Archive a metric")
     .argument("<id>", "Stable opaque metric id (`met_…`) or the metric's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.deleteMetric({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.deleteMetric({ client, path: { id: id } }) });
     });
   g_metrics.command("experiments")
     .description("List experiments using a metric")
     .argument("<id>", "Stable opaque metric id (`met_…`) or the metric's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listMetricExperiments({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listMetricExperiments({ client, path: { id: id } }) });
     });
   g_metrics.command("unarchive")
     .description("Unarchive a metric")
     .argument("<id>", "Stable opaque metric id (`met_…`) or the metric's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.unarchiveMetric({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.unarchiveMetric({ client, path: { id: id } }) });
     });
   g_metrics.command("series")
     .description("Get a metric's time series")
@@ -132,9 +127,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--owner <value>", "Narrow to items owned by one person OR one agent. Matches a person by `users.id`, email, or display name, and an agent by connector id, display name, or kebab-case handle — e.g. `owner=Claude` or `owner=alice@acme.dev`. Case-insensitive exact match.")
     .option("--reporter <value>", "Narrow to items filed by one reporter — an email, matched case-insensitive and exact against `reporterEmail`. Items with no reporter never match. While set, `status=all` also returns `pending_approval` items: public intake files every ticket as `pending_approval`, and a reporter must see the ticket they just filed.")
     .option("--closed-since <value>", "ISO-8601 timestamp. Items still being worked are always returned; `resolved` and `wont_fix` items only when they closed at or after this time (see `closedAt`). Combines with `status` like any other filter.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listOpsItems({ client, query: clean({ type: str(opts.type), status: str(opts.status), priority: str(opts.priority), scope: str(opts.scope), qaQuestions: str(opts.qaQuestions), limit: num(opts.limit), offset: num(opts.offset), owner: str(opts.owner), reporter: str(opts.reporter), closedSince: str(opts.closedSince) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listOpsItems({ client, query: clean({ type: str(opts.type), status: str(opts.status), priority: str(opts.priority), scope: str(opts.scope), qaQuestions: str(opts.qaQuestions), limit: num(opts.limit), offset: num(opts.offset), owner: str(opts.owner), reporter: str(opts.reporter), closedSince: str(opts.closedSince) }) }) });
     });
   g_ops.command("create")
     .description("File a queue item (bug or feature request) — pass --type.")
@@ -147,8 +141,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--status <value>", "Initial lifecycle status; defaults to `open` when omitted.")
     .option("--assignee-id <value>", "The `users.id` of the person to assign as owner at creation, or `null`.")
     .option("--delegate-connector-id <value>", "The agent connector the filer chose to delegate this item to at creation. When set, the server launches that one agent and skips any tag-rule auto-launch, so the filer's choice prevails and only one run starts.")
-    .option("--subscribers <value>", "Emails of teammates to subscribe to this item's Slack pings at creation.")
-    .option("--tags <value>", "Tag names to label the item with, e.g. `[\"ios\", \"checkout\"]`. Each name is matched case-insensitively against the project's existing tags and reuses that tag (keeping its stored casing) when one matches; a name with no match creates a new project tag.")
+    .option("--subscribers <value>", "Emails of teammates to subscribe to this item's Slack pings at creation.", collect)
+    .option("--tags <value>", "Tag names to label the item with, e.g. `[\"ios\", \"checkout\"]`. Each name is matched case-insensitively against the project's existing tags and reuses that tag (keeping its stored casing) when one matches; a name with no match creates a new project tag.", collect)
     .option("--reporter-email <value>", "Email of the reporter, or `null`.")
     .option("--page-url <value>", "URL of the page the bug relates to, or `null`.")
     .option("--user-agent <value>", "Reporter's user-agent string, or `null`.")
@@ -171,8 +165,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--status <value>", "Initial lifecycle status; defaults to `open` when omitted.")
     .option("--assignee-id <value>", "The `users.id` of the person to assign as owner at creation, or `null`.")
     .option("--delegate-connector-id <value>", "The agent connector the filer chose to delegate this item to at creation. When set, the server launches that one agent and skips any tag-rule auto-launch, so the filer's choice prevails and only one run starts.")
-    .option("--subscribers <value>", "Emails of teammates to subscribe to this item's Slack pings at creation.")
-    .option("--tags <value>", "Tag names to label the item with, e.g. `[\"ios\", \"checkout\"]`. Each name is matched case-insensitively against the project's existing tags and reuses that tag (keeping its stored casing) when one matches; a name with no match creates a new project tag.")
+    .option("--subscribers <value>", "Emails of teammates to subscribe to this item's Slack pings at creation.", collect)
+    .option("--tags <value>", "Tag names to label the item with, e.g. `[\"ios\", \"checkout\"]`. Each name is matched case-insensitively against the project's existing tags and reuses that tag (keeping its stored casing) when one matches; a name with no match creates a new project tag.", collect)
     .option("--reporter-email <value>", "Email of the reporter, or `null`.")
     .option("--page-url <value>", "URL of the page the bug relates to, or `null`.")
     .option("--user-agent <value>", "Reporter's user-agent string, or `null`.")
@@ -192,8 +186,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--status <value>", "Initial lifecycle status; defaults to `open` when omitted.")
     .option("--assignee-id <value>", "The `users.id` of the person to assign as owner at creation, or `null`.")
     .option("--delegate-connector-id <value>", "The agent connector the filer chose to delegate this item to at creation. When set, the server launches that one agent and skips any tag-rule auto-launch, so the filer's choice prevails and only one run starts.")
-    .option("--subscribers <value>", "Emails of teammates to subscribe to this item's Slack pings at creation.")
-    .option("--tags <value>", "Tag names to label the item with, e.g. `[\"ios\", \"checkout\"]`. Each name is matched case-insensitively against the project's existing tags and reuses that tag (keeping its stored casing) when one matches; a name with no match creates a new project tag.")
+    .option("--subscribers <value>", "Emails of teammates to subscribe to this item's Slack pings at creation.", collect)
+    .option("--tags <value>", "Tag names to label the item with, e.g. `[\"ios\", \"checkout\"]`. Each name is matched case-insensitively against the project's existing tags and reuses that tag (keeping its stored casing) when one matches; a name with no match creates a new project tag.", collect)
     .option("--reporter-email <value>", "Email of the reporter, or `null`.")
     .option("--page-url <value>", "URL of the page the request relates to, or `null`.")
     .option("--user-agent <value>", "Reporter's user-agent string, or `null`.")
@@ -207,9 +201,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Get one queue item")
     .argument("<handle>", "Per-project item number (e.g. `7`) or the full ops item id.")
     .option("--include <value>", "`linked` inlines the content of every other member of the item's link group as `linkedItems`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getOpsItem({ client, path: { handle: handle }, query: clean({ include: str(opts.include) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getOpsItem({ client, path: { handle: handle }, query: clean({ include: str(opts.include) }) }) });
     });
   g_ops.command("update")
     .description("Update a queue item")
@@ -239,10 +232,10 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_ops.command("links")
     .description("Link related items")
     .argument("<handle>", "Per-project item number (e.g. `7`) or the full ops item id.")
-    .option("--add-blocked-by <value>", "Items (number or id) to record as blocking this one. Already-linked items are a no-op.")
-    .option("--remove-blocked-by <value>", "Items (number or id) to stop recording as blocking this one. Unlinked items are a no-op.")
-    .option("--add-blocking <value>", "Items (number or id) this one blocks. Already-linked items are a no-op.")
-    .option("--remove-blocking <value>", "Items (number or id) this one should stop blocking. Unlinked items are a no-op.")
+    .option("--add-blocked-by <value>", "Items (number or id) to record as blocking this one. Already-linked items are a no-op.", collect)
+    .option("--remove-blocked-by <value>", "Items (number or id) to stop recording as blocking this one. Unlinked items are a no-op.", collect)
+    .option("--add-blocking <value>", "Items (number or id) this one blocks. Already-linked items are a no-op.", collect)
+    .option("--remove-blocking <value>", "Items (number or id) this one should stop blocking. Unlinked items are a no-op.", collect)
     .option("--duplicate-of <value>", "Mark this item as a duplicate of another (number or id), replacing any earlier canonical; `null` clears it. Omit to leave it unchanged. While the canonical is still open, the item closes as `wont_fix`; a canonical that is already `resolved`/`wont_fix` leaves the item's status alone.")
     .action(async (handle, opts) => {
       await ctx.run({ mutates: true, invoke: (client) => api.updateOpsLinks({ client, path: { handle: handle }, body: clean({ addBlockedBy: list(opts.addBlockedBy), removeBlockedBy: list(opts.removeBlockedBy), addBlocking: list(opts.addBlocking), removeBlocking: list(opts.removeBlocking), duplicateOf: strOrNull(opts.duplicateOf) }) }) });
@@ -270,23 +263,21 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Raise an attention notification")
     .option("--title <value>", "One-line headline of what's blocked.")
     .option("--summary <value>", "One sentence: why it can't be fixed in code. Renders markdown.")
-    .option("--steps <value>", "Ordered steps the human should take to unblock — self-contained (the human reads only this card, not the agent's transcript), 3–6 steps, each naming the exact file, command, env var, or dashboard page. Renders markdown.")
+    .option("--steps <value>", "Ordered steps the human should take to unblock — self-contained (the human reads only this card, not the agent's transcript), 3–6 steps, each naming the exact file, command, env var, or dashboard page. Renders markdown. (repeatable)", collect)
     .option("--href <value>", "Dashboard-relative deep link to the related item. `null` is accepted and treated as \"no link\".")
     .option("--dedupe-key <value>", "Stable per-escalation key (e.g. `feedback:7`) so re-runs dedupe to one row.")
     .action(async (opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.notifyOps({ client, body: clean({ title: str(opts.title), summary: str(opts.summary), steps: json(opts.steps), href: strOrNull(opts.href), dedupeKey: str(opts.dedupeKey) }) }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.notifyOps({ client, body: clean({ title: str(opts.title), summary: str(opts.summary), steps: items(opts.steps), href: strOrNull(opts.href), dedupeKey: str(opts.dedupeKey) }) }) });
     });
   g_projects.command("current")
     .description("Show the current project")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getCurrentProject({ client, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getCurrentProject({ client }) });
     });
   program.command("whoami")
     .description("Show the current project")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getCurrentProject({ client, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getCurrentProject({ client }) });
     });
   g_projects.command("upsert")
     .description("Find-or-create a project by domain")
@@ -336,23 +327,21 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_tags.command("list")
     .description("List the project's tags")
     .option("--q <value>", "Case-insensitive substring filter on the tag name. Omit to return every tag.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listTags({ client, query: clean({ q: str(opts.q) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listTags({ client, query: clean({ q: str(opts.q) }) }) });
     });
   g_tags.command("get")
     .description("Read an item's tags")
     .argument("<entityType>", "The kind of item — `ops`, `flag`, `config`, `killswitch`, `metric`, `error`, `alert_rule`, or `experiment`.")
     .argument("<entityId>", "The item's handle — an ops item's number (e.g. `7`) or id; a flag/config/killswitch/metric/alert rule/experiment's name or id; a tracked error's id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (entityType, entityId, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getEntityTags({ client, path: { entityType: entityType, entityId: entityId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getEntityTags({ client, path: { entityType: entityType, entityId: entityId } }) });
     });
   g_tags.command("set")
     .description("Replace an item's tags")
     .argument("<entityType>", "The kind of item — `ops`, `flag`, `config`, `killswitch`, `metric`, `error`, `alert_rule`, or `experiment`.")
     .argument("<entityId>", "The item's handle — an ops item's number (e.g. `7`) or id; a flag/config/killswitch/metric/alert rule/experiment's name or id; a tracked error's id.")
-    .option("--tags <value>", "The complete tag set the item should carry — tags not listed are detached. Names are get-or-created (a new name mints a project tag), deduped case-insensitively; `[]` clears every tag.")
+    .option("--tags <value>", "The complete tag set the item should carry — tags not listed are detached. Names are get-or-created (a new name mints a project tag), deduped case-insensitively; `[]` clears every tag.", collect)
     .action(async (entityType, entityId, opts) => {
       await ctx.run({ mutates: true, invoke: (client) => api.setEntityTags({ client, path: { entityType: entityType, entityId: entityId }, body: clean({ tags: list(opts.tags) }) }) });
     });
@@ -360,8 +349,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Add or remove tags on an item")
     .argument("<entityType>", "The kind of item — `ops`, `flag`, `config`, `killswitch`, `metric`, `error`, `alert_rule`, or `experiment`.")
     .argument("<entityId>", "The item's handle — an ops item's number (e.g. `7`) or id; a flag/config/killswitch/metric/alert rule/experiment's name or id; a tracked error's id.")
-    .option("--add <value>", "Tag names to attach (get-or-created by name, case-insensitive). Already-attached names are a no-op.")
-    .option("--remove <value>", "Tag names to detach (case-insensitive). Names the item doesn't carry are a no-op. A name in both lists is removed.")
+    .option("--add <value>", "Tag names to attach (get-or-created by name, case-insensitive). Already-attached names are a no-op.", collect)
+    .option("--remove <value>", "Tag names to detach (case-insensitive). Names the item doesn't carry are a no-op. A name in both lists is removed.", collect)
     .action(async (entityType, entityId, opts) => {
       await ctx.run({ mutates: true, invoke: (client) => api.updateEntityTags({ client, path: { entityType: entityType, entityId: entityId }, body: clean({ add: list(opts.add), remove: list(opts.remove) }) }) });
     });
@@ -380,9 +369,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--sort <value>", "A column id, `-` prefixed for descending (`-updated`). An unknown column is a `400`.")
     .option("--cursor <value>", "Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page.")
     .option("--limit <value>", "Page size (1–200). A page shorter than `limit` is the last one.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listTrails({ client, query: clean({ view: str(opts.view), scope: str(opts.scope), phase: str(opts.phase), type: str(opts.type), health: str(opts.health), owner: str(opts.owner), q: str(opts.q), mergedSince: str(opts.mergedSince), touches: str(opts.touches), f: str(opts.f), sort: str(opts.sort), cursor: str(opts.cursor), limit: num(opts.limit) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listTrails({ client, query: clean({ view: str(opts.view), scope: str(opts.scope), phase: str(opts.phase), type: str(opts.type), health: str(opts.health), owner: str(opts.owner), q: str(opts.q), mergedSince: str(opts.mergedSince), touches: str(opts.touches), f: str(opts.f), sort: str(opts.sort), cursor: str(opts.cursor), limit: num(opts.limit) }) }) });
     });
   g_trails.command("create")
     .description("Create a trail")
@@ -392,7 +380,7 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--priority <value>", "Initial triage priority, or `null`.")
     .option("--owner-id <value>", "The `users.id` of the person to own the trail, or `null`.")
     .option("--owner-connector-id <value>", "The agent connector to own the trail, or `null`.")
-    .option("--repos <value>", "Repos (`owner/repo`) the trail may open changes in.")
+    .option("--repos <value>", "Repos (`owner/repo`) the trail may open changes in. (repeatable)", collect)
     .option("--origin-item <value>", "Ship this: a queue item (number or id) to create the trail from. Its description seeds `body` when that is omitted, and it becomes the trail's first item with source `origin`.")
     .option("--start-date <value>", "The calendar day work starts (`YYYY-MM-DD`), or `null`.")
     .option("--target-date <value>", "The calendar day the trail is meant to ship by (`YYYY-MM-DD`), or `null`.")
@@ -401,15 +389,14 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--intake <value>", "What the creation dialog already decided — each field is a plan question answered in advance. The plan run asks only what is left out. Omitted entirely, the plan asks everything (\"let the plan ask me\").")
     .option("--autopilot <value>", "Turn a trail's autopilot on or off, and set the limits it acts inside. Turning it ON needs the `autopilot` capability (admins have it) and a person's identity — a dashboard session or a signed-in CLI, never an ops key, an admin key or MCP — and makes that person the accountable approver. Turning it off is open to the trail's owner, whoever authorized it, and admins.")
     .action(async (title, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.createTrail({ client, body: clean({ title: title, body: str(opts.body), type: str(opts.type), priority: strOrNull(opts.priority), ownerId: strOrNull(opts.ownerId), ownerConnectorId: strOrNull(opts.ownerConnectorId), repos: json(opts.repos), originItem: str(opts.originItem), startDate: strOrNull(opts.startDate), targetDate: strOrNull(opts.targetDate), health: strOrNull(opts.health), goal: json(opts.goal), intake: json(opts.intake), autopilot: json(opts.autopilot) }) }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.createTrail({ client, body: clean({ title: title, body: str(opts.body), type: str(opts.type), priority: strOrNull(opts.priority), ownerId: strOrNull(opts.ownerId), ownerConnectorId: strOrNull(opts.ownerConnectorId), repos: items(opts.repos), originItem: str(opts.originItem), startDate: strOrNull(opts.startDate), targetDate: strOrNull(opts.targetDate), health: strOrNull(opts.health), goal: json(opts.goal), intake: json(opts.intake), autopilot: json(opts.autopilot) }) }) });
     });
   g_trails.command("get")
     .description("Show a trail")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .option("--files <value>", "Include each merged change's full `changedFiles` list. Omitted, `changedFiles` is `null`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getTrail({ client, path: { handle: handle }, query: clean({ files: bool(opts.files) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getTrail({ client, path: { handle: handle }, query: clean({ files: bool(opts.files) }) }) });
     });
   g_trails.command("update")
     .description("Change a trail")
@@ -420,14 +407,14 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--priority <value>", "Triage priority; `null` clears it.")
     .option("--owner-id <value>", "The `users.id` of the person owner; `null` unassigns.")
     .option("--owner-connector-id <value>", "The agent connector owner; `null` unassigns.")
-    .option("--repos <value>", "Replaces the trail's repo scope.")
+    .option("--repos <value>", "Replaces the trail's repo scope. (repeatable)", collect)
     .option("--start-date <value>", "The calendar day work starts (`YYYY-MM-DD`); `null` clears it.")
     .option("--target-date <value>", "The calendar day the trail is meant to ship by (`YYYY-MM-DD`); `null` clears it.")
     .option("--health <value>", "Set the health by hand; `null` goes back to the derived health.")
     .option("--goal <value>", "Replaces the trail's goal; `null` clears it.")
     .option("--autopilot <value>", "Turn a trail's autopilot on or off, and set the limits it acts inside. Turning it ON needs the `autopilot` capability (admins have it) and a person's identity — a dashboard session or a signed-in CLI, never an ops key, an admin key or MCP — and makes that person the accountable approver. Turning it off is open to the trail's owner, whoever authorized it, and admins.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.updateTrail({ client, path: { handle: handle }, body: clean({ title: str(opts.title), body: str(opts.body), type: str(opts.type), priority: strOrNull(opts.priority), ownerId: strOrNull(opts.ownerId), ownerConnectorId: strOrNull(opts.ownerConnectorId), repos: json(opts.repos), startDate: strOrNull(opts.startDate), targetDate: strOrNull(opts.targetDate), health: strOrNull(opts.health), goal: json(opts.goal), autopilot: json(opts.autopilot) }) }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.updateTrail({ client, path: { handle: handle }, body: clean({ title: str(opts.title), body: str(opts.body), type: str(opts.type), priority: strOrNull(opts.priority), ownerId: strOrNull(opts.ownerId), ownerConnectorId: strOrNull(opts.ownerConnectorId), repos: items(opts.repos), startDate: strOrNull(opts.startDate), targetDate: strOrNull(opts.targetDate), health: strOrNull(opts.health), goal: json(opts.goal), autopilot: json(opts.autopilot) }) }) });
     });
   g_trails.command("close")
     .description("Close a trail")
@@ -439,9 +426,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_trails.command("reopen")
     .description("Reopen a trail")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.reopenTrail({ client, path: { handle: handle }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.reopenTrail({ client, path: { handle: handle } }) });
     });
   g_trails.command("link-pr")
     .description("Link a pull request to a trail")
@@ -455,9 +441,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Unlink a pull request from a trail")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .option("--pr-url <value>", "The pull request's URL.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.unlinkTrailPr({ client, path: { handle: handle }, query: clean({ prUrl: str(opts.prUrl) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.unlinkTrailPr({ client, path: { handle: handle }, query: clean({ prUrl: str(opts.prUrl) }) }) });
     });
   g_trails.command("start")
     .description("Start an agent on a trail")
@@ -504,9 +489,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_trails.command("plan-revisions")
     .description("List a trail's plan revisions")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listTrailPlanRevisions({ client, path: { handle: handle }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listTrailPlanRevisions({ client, path: { handle: handle } }) });
     });
   g_trails.command("timeline")
     .description("Read a trail's timeline")
@@ -514,17 +498,15 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--before <value>", "ISO-8601 time; only events strictly before it (the `next` of the previous page).")
     .option("--limit <value>", "Most events to return (1-200). Defaults to 50.")
     .option("--decisions <value>", "Only the decisions.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getTrailTimeline({ client, path: { handle: handle }, query: clean({ before: str(opts.before), limit: num(opts.limit), decisions: bool(opts.decisions) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getTrailTimeline({ client, path: { handle: handle }, query: clean({ before: str(opts.before), limit: num(opts.limit), decisions: bool(opts.decisions) }) }) });
     });
   g_trails.command("release-facts")
     .description("Read a trail's release facts")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .option("--proxy <value>", "What to read the traffic from — `metric:<key>`, `event:<name>` or `flag:<key>`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getTrailReleaseFacts({ client, path: { handle: handle }, query: clean({ proxy: str(opts.proxy) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getTrailReleaseFacts({ client, path: { handle: handle }, query: clean({ proxy: str(opts.proxy) }) }) });
     });
   g_trails.command("pause-rollout")
     .description("Pause a trail's rollout")
@@ -560,7 +542,7 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Run the review agents")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .option("--pr-url <value>", "The change to review. Omitted, the trail's primary change.")
-    .option("--agent-keys <value>", "Which review agents to run. Omitted, every enabled one.")
+    .option("--agent-keys <value>", "Which review agents to run. Omitted, every enabled one.", collect)
     .action(async (handle, opts) => {
       await ctx.run({ mutates: true, invoke: (client) => api.requestTrailReview({ client, path: { handle: handle }, body: clean({ prUrl: str(opts.prUrl), agentKeys: list(opts.agentKeys) }) }) });
     });
@@ -630,24 +612,21 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Confirm a suspected regression")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<suspectId>", "The suspect id (from `trails get`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, suspectId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.confirmTrailSuspect({ client, path: { handle: handle, suspectId: suspectId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.confirmTrailSuspect({ client, path: { handle: handle, suspectId: suspectId } }) });
     });
   g_trails.command("reject-suspect")
     .description("Reject a suspected regression")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<suspectId>", "The suspect id (from `trails get`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, suspectId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.rejectTrailSuspect({ client, path: { handle: handle, suspectId: suspectId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.rejectTrailSuspect({ client, path: { handle: handle, suspectId: suspectId } }) });
     });
   g_metrics_events.command("list")
     .description("List events")
     .option("--q <value>", "Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listEvents({ client, query: clean({ q: str(opts.q) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listEvents({ client, query: clean({ q: str(opts.q) }) }) });
     });
   g_metrics_events.command("create")
     .description("Register an event")
@@ -661,9 +640,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_metrics_events.command("get")
     .description("Get an event")
     .argument("<id>", "Stable opaque event id (`evt_…`) or the event's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getEvent({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getEvent({ client, path: { id: id } }) });
     });
   g_metrics_events.command("update")
     .description("Update an event")
@@ -677,9 +655,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_metrics_events.command("archive")
     .description("Archive an event")
     .argument("<id>", "Stable opaque event id (`evt_…`) or the event's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.deleteEvent({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.deleteEvent({ client, path: { id: id } }) });
     });
   g_metrics_events.command("approve")
     .description("Approve a pending event")
@@ -697,28 +674,24 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--since <value>", "Only entries strictly after this ISO-8601 instant.")
     .option("--until <value>", "Only entries strictly before this ISO-8601 instant.")
     .option("--limit <value>", "Maximum entries to return (1-200). Defaults to 100.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listOpsActivity({ client, query: clean({ item: str(opts.item), field: str(opts.field), since: str(opts.since), until: str(opts.until), limit: num(opts.limit) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listOpsActivity({ client, query: clean({ item: str(opts.item), field: str(opts.field), since: str(opts.since), until: str(opts.until), limit: num(opts.limit) }) }) });
     });
   g_ops_agents.command("list")
     .description("List connected AI agents")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listOpsAgents({ client, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listOpsAgents({ client }) });
     });
   g_ops_alerts.command("channels")
     .description("List Slack channels")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listSlackChannels({ client, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listSlackChannels({ client }) });
     });
   g_ops_alerts.command("list")
     .description("List alert rules")
     .option("--q <value>", "Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listAlertRules({ client, query: clean({ q: str(opts.q) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listAlertRules({ client, query: clean({ q: str(opts.q) }) }) });
     });
   g_ops_alerts.command("create")
     .description("Create an alert rule")
@@ -781,9 +754,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_ops_alerts.command("archive")
     .description("Delete an alert rule")
     .argument("<id>", "Stable opaque alert-rule id (`ar_…`) or the rule's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.deleteAlertRule({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.deleteAlertRule({ client, path: { id: id } }) });
     });
   g_ops_attachments.command("create")
     .description("Attach a screenshot to an item")
@@ -798,65 +770,87 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     });
   g_ops_brain.command("status")
     .description("Brain status and seeding guide")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getBrainStatus({ client, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getBrainStatus({ client }) });
     });
   g_ops_brain.command("search")
     .description("Search the project brain")
-    .argument("<q>", "")
-    .option("--q <value>", "Free-text query, e.g. `checkout retry`.")
+    .argument("[q]", "Free-text query, e.g. `checkout retry`.")
     .option("--type <value>", "Only notes of this type.")
     .option("--limit <value>", "Maximum notes to return (1-100). Defaults to 20.")
-    .option("--data <value>", "Request body as a JSON object.")
+    .option("--status <value>", "Only notes in this status, or `all` for every status. By default `stub` and `merged` notes are left out: neither is an answer.")
+    .option("--item <value>", "The ops item you are working (`42`), so the team can see which work the search was for.")
     .action(async (q, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.searchBrainNotes({ client, query: clean({ q: str(opts.q), type: str(opts.type), limit: num(opts.limit) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.searchBrainNotes({ client, query: clean({ q: str(q), type: str(opts.type), limit: num(opts.limit), status: str(opts.status), item: str(opts.item) }) }) });
     });
   g_ops_brain.command("get")
     .description("Read one brain note")
-    .argument("<slug>", "")
-    .option("--slug <value>", "The note's slug: `flag/checkout`, `item/42`, `file/apps/web/src/a.ts`, `checkout-retry-policy`.")
-    .option("--data <value>", "Request body as a JSON object.")
+    .argument("<slug>", "The note's slug: `flag/checkout`, `item/42`, `file/apps/web/src/a.ts`, `checkout-retry-policy`.")
+    .option("--item <value>", "The ops item you are working (`42`), so the team can see which work the note was read for.")
     .action(async (slug, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getBrainNote({ client, query: clean({ slug: str(opts.slug) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getBrainNote({ client, query: clean({ slug: str(slug), item: str(opts.item) }) }) });
     });
   g_ops_brain.command("coverage")
     .description("Check how complete the brain is on a topic")
     .option("--topic <value>", "The subject to check, e.g. `checkout retries`. Pass this or `slug`; with neither, the whole brain is checked (its newest 300 notes).")
     .option("--slug <value>", "Check a note and its neighbourhood instead of a search.")
     .option("--depth <value>", "Hops around the matches to include (0-2). Defaults to 1.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getBrainCoverage({ client, query: clean({ topic: str(opts.topic), slug: str(opts.slug), depth: num(opts.depth) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getBrainCoverage({ client, query: clean({ topic: str(opts.topic), slug: str(opts.slug), depth: num(opts.depth) }) }) });
     });
   g_ops_brain.command("graph")
     .description("Read a neighbourhood of the brain")
     .option("--slug <value>", "The note to start from.")
     .option("--depth <value>", "Hops to follow (1-4). Defaults to 2.")
     .option("--limit <value>", "Maximum notes (1-300). Defaults to 100.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getBrainGraph({ client, query: clean({ slug: str(opts.slug), depth: num(opts.depth), limit: num(opts.limit) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getBrainGraph({ client, query: clean({ slug: str(opts.slug), depth: num(opts.depth), limit: num(opts.limit) }) }) });
     });
   g_ops_brain.command("sources")
     .description("List what the brain read")
     .option("--limit <value>", "Maximum sources (1-200). Defaults to 50.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listBrainSources({ client, query: clean({ limit: num(opts.limit) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listBrainSources({ client, query: clean({ limit: num(opts.limit) }) }) });
     });
   g_ops_brain.command("ingest")
-    .description("Teach the brain")
+    .description("Teach the brain what the work taught")
     .option("--notes <value>", "One to twenty notes, each reconciled into the note its title lands on.")
     .action(async (opts) => {
       await ctx.run({ mutates: true, invoke: (client) => api.ingestBrain({ client, body: clean({ notes: json(opts.notes) }) }) });
     });
+  g_ops_brain.command("brief")
+    .description("Read the brief before you change something")
+    .option("--item <value>", "The work the brief is for: an ops item (`42`, or its id) or a trail (`T-12`).")
+    .option("--task <value>", "What you are about to do, in words, e.g. `retry failed card captures`.")
+    .option("--paths <value>", "Repo paths you are about to touch, comma-separated — files, or a directory for everything under it (up to 10).")
+    .option("--limit <value>", "Maximum notes (1-12). Defaults to 6.")
+    .action(async (opts) => {
+      await ctx.run({ mutates: false, invoke: (client) => api.getBrainBrief({ client, query: clean({ item: str(opts.item), task: str(opts.task), paths: str(opts.paths), limit: num(opts.limit) }) }) });
+    });
+  g_ops_brain.command("decide")
+    .description("Record a decision the moment it is made")
+    .argument("<title>", "The decision in one line, e.g. `Capture retries stop at 3`. It names the note: the same title again updates that decision instead of adding a second one.")
+    .option("--chosen <value>", "What was chosen. Defaults to the title.")
+    .option("--question <value>", "What needed deciding, e.g. `How many times should capture retry?`.")
+    .option("--why <value>", "The reason for the call, in the decider's words. A decision without one is flagged for a person to fill in.")
+    .option("--rejected <value>", "The alternatives turned down — each a label (`No retry`) or `{\"label\": \"Retry until success\", \"why\": \"double charges\"}`. (repeatable)", collect)
+    .option("--by <value>", "Who made the call — an email or a name. Defaults to the caller. When a person decided in your session, name the person.")
+    .option("--item <value>", "The ops item it was made on — its number (`42`) or id. Ties the decision to that item, and makes it count as the item's record.")
+    .option("--trail <value>", "The trail it was made on, e.g. `T-3`.")
+    .option("--about <value>", "What it concerns, so the decision is handed to whoever touches those next: `flag/checkout`, a repo path (`apps/web/src/retry.ts`), `#42`, or a concept by name (`Idempotency key`). (repeatable)", collect)
+    .option("--supersedes <value>", "Slugs or titles of earlier decisions this one replaces. They are kept as history and marked superseded. (repeatable)", collect)
+    .option("--tags <value>", "The project's own tags (see `tags list`). Any tag the project does not have comes back in `dropped.tags`.", collect)
+    .option("--as-of <value>", "When it was decided, as an ISO date (`2026-12-25`) or date-time. Defaults to now.")
+    .option("--slug <value>", "Update THIS existing decision in place rather than the one the title names. Fields left out keep their value, so adding a reason takes only `slug`, `title` and `why`.")
+    .addHelpText("after", "\nRecord a call the moment a person makes it — what was chosen, over what, and why:\n\n  shipeasy ops brain decide \"Capture retries stop at 3\" \\\n    --chosen \"Retry 3 times with backoff\" \\\n    --rejected \"Retry until success\" --rejected \"No retry\" \\\n    --why \"A fourth retry lands after the idempotency key expires\" \\\n    --by ada@example.com --item 42 --about apps/web/src/checkout/retry.ts\n\nAn alternative with its own reason is a JSON object:\n  --rejected '{\"label\":\"Retry until success\",\"why\":\"double charges\"}'\n\nThe same title again updates that decision, and fields left out keep their value:\n  shipeasy ops brain decide \"Capture retries stop at 3\" --why \"…\"\n\nNot for an answered `ops questions ask` question — that records itself.\n")
+    .action(async (title, opts) => {
+      await ctx.run({ mutates: true, invoke: (client) => api.recordBrainDecision({ client, body: clean({ title: title, chosen: str(opts.chosen), question: str(opts.question), why: str(opts.why), rejected: items(opts.rejected), by: str(opts.by), item: scalar(opts.item), trail: str(opts.trail), about: items(opts.about), supersedes: items(opts.supersedes), tags: list(opts.tags), as_of: str(opts.asOf), slug: str(opts.slug) }) }) });
+    });
   g_ops_checklist.command("list")
     .description("List an item's checklist")
     .argument("<handle>", "Per-project item number (e.g. `7`) or the full ops item id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listOpsChecklist({ client, path: { handle: handle }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listOpsChecklist({ client, path: { handle: handle } }) });
     });
   g_ops_checklist.command("add")
     .description("Add a checklist line")
@@ -882,16 +876,14 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Archive a checklist line")
     .argument("<handle>", "Per-project item number (e.g. `7`) or the full ops item id.")
     .argument("<itemId>", "The checklist line id (from `list`, `add` or `ops get` → `checklist`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, itemId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.archiveOpsChecklistItem({ client, path: { handle: handle, itemId: itemId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.archiveOpsChecklistItem({ client, path: { handle: handle, itemId: itemId } }) });
     });
   g_ops_comments.command("list")
     .description("List an item's comments")
     .argument("<handle>", "Per-project item number (e.g. `7`) or the full ops item id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listOpsComments({ client, path: { handle: handle }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listOpsComments({ client, path: { handle: handle } }) });
     });
   g_ops_comments.command("create")
     .description("Comment on an item")
@@ -915,9 +907,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_ops_fired_alerts.command("list")
     .description("List fired alerts")
     .option("--status <value>", "Filter by lifecycle state. Defaults to `active` (currently firing); `all` returns every status.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listAlerts({ client, query: clean({ status: str(opts.status) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listAlerts({ client, query: clean({ status: str(opts.status) }) }) });
     });
   g_ops_fired_alerts.command("update")
     .description("Update a fired alert")
@@ -931,9 +922,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_ops_fired_alerts.command("relax-options")
     .description("Suggest how to relax a noisy alert's rule")
     .argument("<id>", "The fired alert's id (or its ops item number).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getAlertRelaxOptions({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getAlertRelaxOptions({ client, path: { id: id } }) });
     });
   g_ops_fired_alerts.command("noise")
     .description("Mark a fired alert as noise")
@@ -946,9 +936,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_ops_investigations.command("list")
     .description("List an item's investigation records")
     .argument("<handle>", "Per-project item number (e.g. `7`) or the full ops item id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listOpsInvestigations({ client, path: { handle: handle }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listOpsInvestigations({ client, path: { handle: handle } }) });
     });
   g_ops_investigations.command("create")
     .description("Record an investigation")
@@ -1004,17 +993,15 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--trail <value>", "A trail — its handle (e.g. `T-12`) or full id. Its title, intent and goal become the query; its own entries and its items' are excluded.")
     .option("--kind <value>", "Only entries of this kind.")
     .option("--limit <value>", "Maximum entries to return (1-50). Defaults to 10.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listOpsMemory({ client, query: clean({ q: str(opts.q), paths: str(opts.paths), item: str(opts.item), trail: str(opts.trail), kind: str(opts.kind), limit: num(opts.limit) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listOpsMemory({ client, query: clean({ q: str(opts.q), paths: str(opts.paths), item: str(opts.item), trail: str(opts.trail), kind: str(opts.kind), limit: num(opts.limit) }) }) });
     });
   g_ops_qa_notes.command("list")
     .description("List an item's QA notes")
     .argument("<handle>", "Per-project item number (e.g. `7`) or the full ops item id.")
     .option("--kind <value>", "Only notes of this kind.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listOpsQaNotes({ client, path: { handle: handle }, query: clean({ kind: str(opts.kind) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listOpsQaNotes({ client, path: { handle: handle }, query: clean({ kind: str(opts.kind) }) }) });
     });
   g_ops_qa_notes.command("create")
     .description("Add a QA note to an item")
@@ -1030,9 +1017,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("List an item's QA questions")
     .argument("<handle>", "Per-project item number (e.g. `7`) or the full ops item id.")
     .option("--status <value>", "Only questions in this status.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listOpsQaQuestions({ client, path: { handle: handle }, query: clean({ status: str(opts.status) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listOpsQaQuestions({ client, path: { handle: handle }, query: clean({ status: str(opts.status) }) }) });
     });
   g_ops_qa_questions.command("ask")
     .description("Ask QA a question about an item")
@@ -1055,9 +1041,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("List an item's questions")
     .argument("<handle>", "Per-project item number (e.g. `7`) or the full ops item id, or a trail handle (e.g. `T-12`) for a question on a trail.")
     .option("--status <value>", "Filter by question status, or `all` (the default).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listOpsQuestions({ client, path: { handle: handle }, query: clean({ status: str(opts.status) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listOpsQuestions({ client, path: { handle: handle }, query: clean({ status: str(opts.status) }) }) });
     });
   g_ops_questions.command("ask")
     .description("Ask the team questions about an item")
@@ -1073,24 +1058,22 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Answer a question")
     .argument("<handle>", "Per-project item number (e.g. `7`) or the full ops item id, or a trail handle (e.g. `T-12`) for a question on a trail.")
     .argument("<questionId>", "The question id (from `ask` or `list`).")
-    .option("--selected <value>", "The option labels picked — exactly one for a single-select question (unless answering only with `other`), one or more for `multiSelect`. A platform action option (`action` set) is picked alone.")
+    .option("--selected <value>", "The option labels picked — exactly one for a single-select question (unless answering only with `other`), one or more for `multiSelect`. A platform action option (`action` set) is picked alone. (repeatable)", collect)
     .option("--other <value>", "A free-text \"Other\" answer — or, sent with a platform action option, the note that action posts on the item.")
     .action(async (handle, questionId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.answerOpsQuestion({ client, path: { handle: handle, questionId: questionId }, body: clean({ selected: json(opts.selected), other: str(opts.other) }) }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.answerOpsQuestion({ client, path: { handle: handle, questionId: questionId }, body: clean({ selected: items(opts.selected), other: str(opts.other) }) }) });
     });
   g_ops_questions.command("cancel")
     .description("Withdraw a question")
     .argument("<handle>", "Per-project item number (e.g. `7`) or the full ops item id, or a trail handle (e.g. `T-12`) for a question on a trail.")
     .argument("<questionId>", "The question id (from `ask` or `list`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, questionId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.cancelOpsQuestion({ client, path: { handle: handle, questionId: questionId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.cancelOpsQuestion({ client, path: { handle: handle, questionId: questionId } }) });
     });
   g_ops_review_agents.command("list")
     .description("List review agents")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listTrailAgents({ client, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listTrailAgents({ client }) });
     });
   g_ops_review_agents.command("create")
     .description("Add a review agent")
@@ -1128,36 +1111,33 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_ops_review_agents.command("archive")
     .description("Archive a review agent")
     .argument("<agentId>", "The review agent's id or key.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (agentId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.archiveTrailAgent({ client, path: { agentId: agentId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.archiveTrailAgent({ client, path: { agentId: agentId } }) });
     });
   g_ops_routing_rules.command("list")
     .description("List tag automation rules")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listOpsRoutingRules({ client, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listOpsRoutingRules({ client }) });
     });
   g_ops_routing_rules.command("create")
     .description("Create a tag automation rule")
-    .option("--tags <value>", "Tag names the rule matches (case-insensitive). Tags are created on first use.")
-    .option("--types <value>", "Ticket types the rule also fires on.")
+    .option("--tags <value>", "Tag names the rule matches (case-insensitive). Tags are created on first use.", collect)
+    .option("--types <value>", "Ticket types the rule also fires on.", collect)
     .option("--enabled <value>", "Whether the rule is live. Defaults to `true`.")
     .option("--user <value>", "Person to assign — a user id.")
     .option("--connector <value>", "Connected coding agent to hand the item to — a connector id from `ops agents list`.")
     .option("--agent-prompt <value>", "Steering prompt for the launched agent. Only kept alongside a `connector`.")
     .option("--status <value>", "Lifecycle status of a queue item. The working flow is `open` → `in_progress` → `ready_for_qa` → `resolved` (or `wont_fix`, terminal from any earlier stage). `blocked` marks an item that can't progress until an external dependency clears — a working state a human sets and clears. `ready_for_qa` is what a developer sets once a fix lands; `resolved` is the QA sign-off, normally flipped in the dashboard after verification — set it directly from code only when the fix has been verified end-to-end. `investigating_by_ai` is a system-owned display state — set when the AI agent (Jarvis) picks an item up to investigate, never chosen by a human — so it is shown but not offered as a manual choice. `pending_approval` is the one human-gated holding state: it parks an item OUT of the work queue until a human promotes it to `open` in the dashboard, so `GET /api/admin/ops` excludes it under `status=all`/default and returns it only when requested as an exact `status`. It covers untriaged inbound that must never be auto-implemented — connector requests filed from a customer's connectors panel, and questions funnelled in from the \"Stuck in onboarding?\" assistant — where approving means flipping the status to `open`. Two earlier values were removed in favour of this single gate: `triage` (the onboarding-help bucket, now `pending_approval`) and `triaged` (a redundant \"looked at but not started\" step, now plain `open`). `backlog` is the team's \"accepted, not now\" shelf: an item someone decided is worth keeping but is not scheduled. Like `pending_approval` it is held OUT of the work queue — excluded from `unresolved` and `all`, never auto-launched to an agent, returned only when requested as the exact status — and it lives on the dashboard's Backlog page instead of the ops board. Promoting an item means flipping it to `open` (or delegating it to an agent); anyone, person or agent, may shelve an item by setting `backlog`. Not to be confused with the `backlog` value of `OpsInvestigationState`, which means \"no automation has touched it\".")
     .option("--priority <value>", "Triage priority of a queue item. The lowest tier is `nice_to_have` (not `low`) — carried over from the feature-request \"importance\" scale this priority set replaced.")
-    .option("--subscribers <value>", "Emails notified about matching items.")
+    .option("--subscribers <value>", "Emails notified about matching items.", collect)
     .option("--skip-approval <value>", "Let a matching public-intake ticket skip `pending_approval`. Defaults to `false`.")
     .action(async (opts) => {
       await ctx.run({ mutates: true, invoke: (client) => api.createOpsRoutingRule({ client, body: clean({ tags: list(opts.tags), types: list(opts.types), enabled: bool(opts.enabled), user: str(opts.user), connector: str(opts.connector), agentPrompt: str(opts.agentPrompt), status: str(opts.status), priority: str(opts.priority), subscribers: list(opts.subscribers), skipApproval: bool(opts.skipApproval) }) }) });
     });
   g_ops_trail_gates.command("get")
     .description("Show the merge gates")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getTrailGates({ client, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getTrailGates({ client }) });
     });
   g_ops_trail_gates.command("set")
     .description("Set the merge gates")
@@ -1196,7 +1176,7 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_ops_trigger_create.command("claude")
     .description("Register a Claude Code scheduled routine as the trigger connector")
     .option("--name <value>", "Human-readable connector label.")
-    .option("--events <value>", "Events that auto-fire the routine. Defaults to empty so the trigger does not auto-fire paid runs until events are subscribed.")
+    .option("--events <value>", "Events that auto-fire the routine. Defaults to empty so the trigger does not auto-fire paid runs until events are subscribed.", collect)
     .option("--config <value>", "Non-secret config for a Claude trigger.")
     .option("--token <value>", "The routine's fire bearer token (secret). **Optional** — a tokenless trigger is recorded but not fireable until a token is added later. Encrypted into the credentials cipher; never persisted in `config` or returned.")
     .option("--enabled <value>", "Whether the trigger is active on create.")
@@ -1207,7 +1187,7 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_ops_trigger_create.command("cursor")
     .description("Register a Cursor cloud-agent trigger (cold-fire; Shipeasy launches the run)")
     .option("--name <value>", "Human-readable connector label.")
-    .option("--events <value>", "Events that auto-fire a cold cloud-agent run. Defaults to empty.")
+    .option("--events <value>", "Events that auto-fire a cold cloud-agent run. Defaults to empty.", collect)
     .option("--config <value>", "Non-secret config for a Cursor trigger.")
     .option("--api-key <value>", "Cursor API key that launches the run (secret). Encrypted into the credentials cipher; never returned.")
     .option("--ops-key <value>", "Restricted Shipeasy ops key (secret). Sent as the Bearer for the Shipeasy MCP server handed to each run inline — never in the prompt text or the run env. Encrypted; never returned.")
@@ -1219,7 +1199,7 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_ops_trigger_create.command("copilot")
     .description("Register a GitHub Copilot cloud-agent trigger")
     .option("--name <value>", "Human-readable connector label.")
-    .option("--events <value>", "Events that auto-fire a Copilot agent task. Defaults to empty.")
+    .option("--events <value>", "Events that auto-fire a Copilot agent task. Defaults to empty.", collect)
     .option("--config <value>", "Non-secret config for a Copilot trigger.")
     .option("--token <value>", "Copilot-licensed user PAT (secret). The ops key lives in the repo's GitHub \"Agents\" secret store and is never sent through Shipeasy. Encrypted; never returned.")
     .option("--enabled <value>", "Whether the trigger is active on create.")
@@ -1232,9 +1212,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--limit <value>", "Page size (1–500). Defaults to 100.")
     .option("--cursor <value>", "Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page.")
     .option("--q <value>", "Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listConfigs({ client, query: clean({ limit: num(opts.limit), cursor: str(opts.cursor), q: str(opts.q) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listConfigs({ client, query: clean({ limit: num(opts.limit), cursor: str(opts.cursor), q: str(opts.q) }) }) });
     });
   g_release_configs.command("create")
     .description("Create a dynamic config")
@@ -1252,9 +1231,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_configs.command("get")
     .description("Get one config")
     .argument("<id>", "Stable opaque config id (`cfg_…`) or the config's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getConfig({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getConfig({ client, path: { id: id } }) });
     });
   g_release_configs.command("update")
     .description("Update a dynamic config")
@@ -1271,9 +1249,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_configs.command("archive")
     .description("Delete a dynamic config")
     .argument("<id>", "Stable opaque config id (`cfg_…`) or the config's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.deleteConfig({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.deleteConfig({ client, path: { id: id } }) });
     });
   g_release_configs.command("update-schema")
     .description("Update a config schema")
@@ -1288,9 +1265,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .option("--cursor <value>", "Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page.")
     .option("--status <value>", "Filter by lifecycle status. Pass `archived` to return the archive tab; any other value (or omitting it) returns the non-archived experiments.")
     .option("--q <value>", "Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listExperiments({ client, query: clean({ limit: num(opts.limit), cursor: str(opts.cursor), status: str(opts.status), q: str(opts.q) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listExperiments({ client, query: clean({ limit: num(opts.limit), cursor: str(opts.cursor), status: str(opts.status), q: str(opts.q) }) }) });
     });
   g_release_experiments.command("create")
     .description("Create an experiment")
@@ -1323,9 +1299,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_experiments.command("get")
     .description("Get one experiment")
     .argument("<id>", "Stable opaque experiment id (`exp_…`) or the experiment's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getExperiment({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getExperiment({ client, path: { id: id } }) });
     });
   g_release_experiments.command("update")
     .description("Update an experiment")
@@ -1359,9 +1334,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_experiments.command("archive")
     .description("Delete an experiment")
     .argument("<id>", "Stable opaque experiment id (`exp_…`) or the experiment's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.deleteExperiment({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.deleteExperiment({ client, path: { id: id } }) });
     });
   g_release_experiments.command("start")
     .description("Start an experiment (draft → running)")
@@ -1391,50 +1365,45 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_experiments.command("results")
     .description("Get analysis results")
     .argument("<id>", "Stable opaque experiment id (`exp_…`) or the experiment's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getExperimentResults({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getExperimentResults({ client, path: { id: id } }) });
     });
   g_release_experiments.command("timeseries")
     .description("Get analysis timeseries")
     .argument("<id>", "Stable opaque experiment id (`exp_…`) or the experiment's `name`.")
     .option("--metric <value>", "Optional metric name to filter the series.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getExperimentTimeseries({ client, path: { id: id }, query: clean({ metric: str(opts.metric) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getExperimentTimeseries({ client, path: { id: id }, query: clean({ metric: str(opts.metric) }) }) });
     });
   g_release_experiments.command("reanalyze")
     .description("Re-queue analysis")
     .argument("<id>", "Stable opaque experiment id (`exp_…`) or the experiment's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.reanalyzeExperiment({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.reanalyzeExperiment({ client, path: { id: id } }) });
     });
   g_release_experiments.command("readout-create")
     .description("Mint a readout snapshot")
     .argument("<id>", "Stable opaque experiment id (`exp_…`) or the experiment's `name`.")
     .option("--kind <value>", "Why the snapshot is being minted — `manual` (\"Share readout\"), or automatically on `ship` / `stop`.")
-    .option("--acknowledged-caveat-ids <value>", "Ids of the open caveats the caller ticked (decision-gating acknowledgment). Unlisted caveats are stored as unacknowledged.")
+    .option("--acknowledged-caveat-ids <value>", "Ids of the open caveats the caller ticked (decision-gating acknowledgment). Unlisted caveats are stored as unacknowledged. (repeatable)", collect)
     .option("--require-all-acknowledged <value>", "When `true`, refuse (`422`) to mint while any open caveat is not listed in `acknowledgedCaveatIds` — server-side ship gating.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.createExperimentReadout({ client, path: { id: id }, body: clean({ kind: str(opts.kind), acknowledgedCaveatIds: json(opts.acknowledgedCaveatIds), requireAllAcknowledged: bool(opts.requireAllAcknowledged) }) }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.createExperimentReadout({ client, path: { id: id }, body: clean({ kind: str(opts.kind), acknowledgedCaveatIds: items(opts.acknowledgedCaveatIds), requireAllAcknowledged: bool(opts.requireAllAcknowledged) }) }) });
     });
   g_release_experiments.command("readout-get")
     .description("Get a readout snapshot")
     .argument("<id>", "Stable opaque experiment id (`exp_…`) or the experiment's `name`.")
     .argument("<readoutId>", "Readout snapshot id, as returned by `createExperimentReadout`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, readoutId, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getExperimentReadout({ client, path: { id: id, readoutId: readoutId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getExperimentReadout({ client, path: { id: id, readoutId: readoutId } }) });
     });
   g_release_flags.command("list")
     .description("List feature gates")
     .option("--limit <value>", "Page size (1–500). Defaults to 100.")
     .option("--cursor <value>", "Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page.")
     .option("--q <value>", "Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listGates({ client, query: clean({ limit: num(opts.limit), cursor: str(opts.cursor), q: str(opts.q) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listGates({ client, query: clean({ limit: num(opts.limit), cursor: str(opts.cursor), q: str(opts.q) }) }) });
     });
   g_release_flags.command("create")
     .description("Create a feature gate")
@@ -1457,9 +1426,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_flags.command("get")
     .description("Get one gate")
     .argument("<id>", "Stable opaque gate id (`gat_…`) or the gate's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getGate({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getGate({ client, path: { id: id } }) });
     });
   g_release_flags.command("update")
     .description("Update a feature gate")
@@ -1481,70 +1449,64 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_flags.command("archive")
     .description("Delete a feature gate")
     .argument("<id>", "Stable opaque gate id (`gat_…`) or the gate's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.deleteGate({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.deleteGate({ client, path: { id: id } }) });
     });
   g_release_flags.command("enable")
     .description("Enable a gate")
     .argument("<id>", "Stable opaque gate id (`gat_…`) or the gate's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.enableGate({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.enableGate({ client, path: { id: id } }) });
     });
   g_release_flags.command("disable")
     .description("Disable a gate")
     .argument("<id>", "Stable opaque gate id (`gat_…`) or the gate's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.disableGate({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.disableGate({ client, path: { id: id } }) });
     });
   g_release_flags.command("activity")
     .description("List gate activity")
     .argument("<id>", "Stable opaque gate id (`gat_…`) or the gate's `name`.")
     .option("--limit <value>", "Max rows to return (1–100). Defaults to 20.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listGateActivity({ client, path: { id: id }, query: clean({ limit: num(opts.limit) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listGateActivity({ client, path: { id: id }, query: clean({ limit: num(opts.limit) }) }) });
     });
   g_release_flags.command("whitelist")
     .description("Read a gate's whitelist")
     .argument("<id>", "Stable opaque gate id (`gat_…`) or the gate's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getGateWhitelist({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getGateWhitelist({ client, path: { id: id } }) });
     });
   g_release_flags.command("whitelist-add")
     .description("Add entries to a gate's whitelist")
     .argument("<id>", "Stable opaque gate id (`gat_…`) or the gate's `name`.")
     .option("--attr <value>", "Identity attribute to match on. Only honoured when the gate has no whitelist yet (this call creates it); passing an attribute that disagrees with an existing whitelist is a 409 rather than a silent re-key of the entries already there.")
-    .option("--entries <value>", "Identities to admit. Already-listed entries are skipped, so the call is idempotent.")
+    .option("--entries <value>", "Identities to admit. Already-listed entries are skipped, so the call is idempotent. (repeatable)", collect)
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.addToGateWhitelist({ client, path: { id: id }, body: clean({ attr: str(opts.attr), entries: json(opts.entries) }) }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.addToGateWhitelist({ client, path: { id: id }, body: clean({ attr: str(opts.attr), entries: items(opts.entries) }) }) });
     });
   g_release_flags.command("whitelist-set")
     .description("Replace a gate's whitelist")
     .argument("<id>", "Stable opaque gate id (`gat_…`) or the gate's `name`.")
     .option("--attr <value>", "Identity attribute to match on. Defaults to the whitelist's current attribute, or `email` when the gate has no whitelist yet.")
-    .option("--entries <value>", "The complete whitelist after the call. Pass `[]` to remove the whitelist from the gate entirely.")
+    .option("--entries <value>", "The complete whitelist after the call. Pass `[]` to remove the whitelist from the gate entirely. (repeatable)", collect)
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.setGateWhitelist({ client, path: { id: id }, body: clean({ attr: str(opts.attr), entries: json(opts.entries) }) }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.setGateWhitelist({ client, path: { id: id }, body: clean({ attr: str(opts.attr), entries: items(opts.entries) }) }) });
     });
   g_release_flags.command("whitelist-remove")
     .description("Remove entries from a gate's whitelist")
     .argument("<id>", "Stable opaque gate id (`gat_…`) or the gate's `name`.")
-    .option("--entries <value>", "Identities to stop admitting. Entries that aren't listed are skipped, so the call is idempotent.")
+    .option("--entries <value>", "Identities to stop admitting. Entries that aren't listed are skipped, so the call is idempotent. (repeatable)", collect)
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.removeFromGateWhitelist({ client, path: { id: id }, body: clean({ entries: json(opts.entries) }) }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.removeFromGateWhitelist({ client, path: { id: id }, body: clean({ entries: items(opts.entries) }) }) });
     });
   g_release_killswitch.command("list")
     .description("List killswitches")
     .option("--limit <value>", "Page size (1–500). Defaults to 100.")
     .option("--cursor <value>", "Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page.")
     .option("--q <value>", "Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listKillswitches({ client, query: clean({ limit: num(opts.limit), cursor: str(opts.cursor), q: str(opts.q) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listKillswitches({ client, query: clean({ limit: num(opts.limit), cursor: str(opts.cursor), q: str(opts.q) }) }) });
     });
   g_release_killswitch.command("create")
     .description("Create a killswitch")
@@ -1559,9 +1521,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_killswitch.command("get")
     .description("Get one killswitch")
     .argument("<id>", "Stable opaque killswitch id (`ksw_…`) or the killswitch's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getKillswitch({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getKillswitch({ client, path: { id: id } }) });
     });
   g_release_killswitch.command("update")
     .description("Update a killswitch")
@@ -1576,9 +1537,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_killswitch.command("archive")
     .description("Delete a killswitch")
     .argument("<id>", "Stable opaque killswitch id (`ksw_…`) or the killswitch's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.deleteKillswitch({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.deleteKillswitch({ client, path: { id: id } }) });
     });
   g_release_killswitch.command("set")
     .description("Set one switch entry")
@@ -1634,16 +1594,14 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Take an item off a trail")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<itemHandle>", "The queue item's per-project number (e.g. `42`) or its full id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, itemHandle, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.removeTrailItem({ client, path: { handle: handle, itemHandle: itemHandle }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.removeTrailItem({ client, path: { handle: handle, itemHandle: itemHandle } }) });
     });
   g_trails_marketing.command("list")
     .description("List a trail's marketing assets")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listTrailMarketingAssets({ client, path: { handle: handle }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listTrailMarketingAssets({ client, path: { handle: handle } }) });
     });
   g_trails_marketing.command("create")
     .description("Draft a marketing asset")
@@ -1660,9 +1618,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Show a marketing asset")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<assetId>", "The marketing asset's id (`TrailMarketingAsset.id`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, assetId, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId } }) });
     });
   g_trails_marketing.command("update")
     .description("Edit a marketing asset")
@@ -1678,9 +1635,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Submit a marketing asset for review")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<assetId>", "The marketing asset's id (`TrailMarketingAsset.id`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, assetId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.submitTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.submitTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId } }) });
     });
   g_trails_marketing.command("request-changes")
     .description("Ask for changes to a marketing asset")
@@ -1694,25 +1650,22 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Approve a marketing asset")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<assetId>", "The marketing asset's id (`TrailMarketingAsset.id`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, assetId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.approveTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.approveTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId } }) });
     });
   g_trails_marketing.command("cancel")
     .description("Cancel a marketing asset")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<assetId>", "The marketing asset's id (`TrailMarketingAsset.id`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, assetId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.cancelTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.cancelTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId } }) });
     });
   g_trails_marketing.command("deliver")
     .description("Deliver a marketing asset now")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<assetId>", "The marketing asset's id (`TrailMarketingAsset.id`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, assetId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.deliverTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.deliverTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId } }) });
     });
   g_trails_marketing.command("mark-delivered")
     .description("Mark a marketing asset delivered")
@@ -1728,22 +1681,19 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Preview a marketing asset")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<assetId>", "The marketing asset's id (`TrailMarketingAsset.id`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, assetId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.previewTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.previewTrailMarketingAsset({ client, path: { handle: handle, assetId: assetId } }) });
     });
   g_trails_marketing.command("results")
     .description("Read each delivered asset's results")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listTrailMarketingResults({ client, path: { handle: handle }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listTrailMarketingResults({ client, path: { handle: handle } }) });
     });
   g_trails_marketing_lists.command("list")
     .description("List contact lists")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listMarketingLists({ client, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listMarketingLists({ client }) });
     });
   g_trails_marketing_lists.command("upload")
     .description("Upload a contact list")
@@ -1757,16 +1707,14 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_trails_marketing_lists.command("archive")
     .description("Archive a contact list")
     .argument("<listId>", "The contact list's id (`MarketingList.id`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (listId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.archiveMarketingList({ client, path: { listId: listId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.archiveMarketingList({ client, path: { listId: listId } }) });
     });
   g_trails_marketing_media.command("list")
     .description("List a trail's marketing media")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listTrailMarketingMedia({ client, path: { handle: handle }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listTrailMarketingMedia({ client, path: { handle: handle } }) });
     });
   g_trails_marketing_media.command("upload")
     .description("Add an image or a video to a trail")
@@ -1782,16 +1730,14 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Archive a trail's marketing media")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<mediaId>", "The media's id (`TrailMarketingMedia.id`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, mediaId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.archiveTrailMarketingMedia({ client, path: { handle: handle, mediaId: mediaId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.archiveTrailMarketingMedia({ client, path: { handle: handle, mediaId: mediaId } }) });
     });
   g_trails_marketing_media.command("generations")
     .description("List a trail's media generations")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listTrailMarketingGenerations({ client, path: { handle: handle }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listTrailMarketingGenerations({ client, path: { handle: handle } }) });
     });
   g_trails_marketing_media.command("generate")
     .description("Generate an image or a video for a trail")
@@ -1810,15 +1756,13 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Get a media generation")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<generationId>", "The generation's id (`TrailMarketingGeneration.id`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, generationId, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getTrailMarketingGeneration({ client, path: { handle: handle, generationId: generationId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getTrailMarketingGeneration({ client, path: { handle: handle, generationId: generationId } }) });
     });
   g_trails_marketing_media.command("generator")
     .description("Get the project's media generator")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getMarketingGenerator({ client, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getMarketingGenerator({ client }) });
     });
   g_trails_milestones.command("add")
     .description("Add a milestone to a trail")
@@ -1845,16 +1789,14 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Remove a milestone from a trail")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<milestoneId>", "The milestone's id (`TrailMilestone.id`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, milestoneId, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.removeTrailMilestone({ client, path: { handle: handle, milestoneId: milestoneId }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.removeTrailMilestone({ client, path: { handle: handle, milestoneId: milestoneId } }) });
     });
   g_trails_resources.command("list")
     .description("List a trail's resources")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listTrailResources({ client, path: { handle: handle }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listTrailResources({ client, path: { handle: handle } }) });
     });
   g_trails_resources.command("add")
     .description("Link a resource to a trail")
@@ -1869,18 +1811,16 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
     .description("Unlink a resource from a trail")
     .argument("<handle>", "The trail's handle (`T-12`) or its id.")
     .argument("<id>", "The trail's link to the resource (`TrailResource.id`), not the entity's own id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (handle, id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.removeTrailResource({ client, path: { handle: handle, id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.removeTrailResource({ client, path: { handle: handle, id: id } }) });
     });
   g_release_experiments_universes.command("list")
     .description("List universes")
     .option("--limit <value>", "Page size (1–500). Defaults to 100.")
     .option("--cursor <value>", "Opaque cursor returned in the previous page's `next_cursor`. Omit for the first page.")
     .option("--q <value>", "Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listUniverses({ client, query: clean({ limit: num(opts.limit), cursor: str(opts.cursor), q: str(opts.q) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listUniverses({ client, query: clean({ limit: num(opts.limit), cursor: str(opts.cursor), q: str(opts.q) }) }) });
     });
   g_release_experiments_universes.command("create")
     .description("Create a universe")
@@ -1908,60 +1848,55 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_experiments_universes.command("archive")
     .description("Delete a universe")
     .argument("<id>", "Stable opaque universe id (`uni_…`) or the universe's `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.deleteUniverse({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.deleteUniverse({ client, path: { id: id } }) });
     });
   g_release_flags_attributes.command("list")
     .description("List targeting attributes")
     .option("--q <value>", "Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listAttributes({ client, query: clean({ q: str(opts.q) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listAttributes({ client, query: clean({ q: str(opts.q) }) }) });
     });
   g_release_flags_attributes.command("create")
     .description("Declare a targeting attribute")
     .argument("<name>", "Attribute key (lowercase alphanumeric start, then letters/digits/`_`/`-`; max 64 chars). Immutable after create.")
     .option("--type <value>", "Declared value type of a targeting attribute.")
-    .option("--enum-values <value>", "Allowed values when `type` is `enum` (required in that case — 422 otherwise); `null` for non-enum types.")
+    .option("--enum-values <value>", "Allowed values when `type` is `enum` (required in that case — 422 otherwise); `null` for non-enum types. (repeatable)", collect)
     .option("--required <value>", "Whether the attribute must be present on the evaluation context.")
     .option("--description <value>", "Optional human note shown in the dashboard.")
     .option("--sdk-path <value>", "Optional dotted path the SDK reads the value from.")
     .action(async (name, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.createAttribute({ client, body: clean({ name: name, type: str(opts.type), enum_values: json(opts.enumValues), required: bool(opts.required), description: str(opts.description), sdk_path: str(opts.sdkPath) }) }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.createAttribute({ client, body: clean({ name: name, type: str(opts.type), enum_values: items(opts.enumValues), required: bool(opts.required), description: str(opts.description), sdk_path: str(opts.sdkPath) }) }) });
     });
   g_release_flags_attributes.command("get")
     .description("Get a targeting attribute")
     .argument("<id>", "The attribute id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getAttribute({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getAttribute({ client, path: { id: id } }) });
     });
   g_release_flags_attributes.command("update")
     .description("Update a targeting attribute")
     .argument("<id>", "The attribute id.")
     .option("--type <value>", "Declared value type of a targeting attribute.")
-    .option("--enum-values <value>", "Replacement allowed values (for `enum`), or `null` to clear.")
+    .option("--enum-values <value>", "Replacement allowed values (for `enum`), or `null` to clear. (repeatable)", collect)
     .option("--required <value>", "Whether the attribute must be present on the evaluation context.")
     .option("--description <value>", "Optional human note shown in the dashboard.")
     .option("--sdk-path <value>", "Optional dotted path the SDK reads the value from.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.updateAttribute({ client, path: { id: id }, body: clean({ type: str(opts.type), enum_values: json(opts.enumValues), required: bool(opts.required), description: str(opts.description), sdk_path: str(opts.sdkPath) }) }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.updateAttribute({ client, path: { id: id }, body: clean({ type: str(opts.type), enum_values: items(opts.enumValues), required: bool(opts.required), description: str(opts.description), sdk_path: str(opts.sdkPath) }) }) });
     });
   g_release_flags_attributes.command("archive")
     .description("Archive a targeting attribute")
     .argument("<id>", "The attribute id.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.deleteAttribute({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.deleteAttribute({ client, path: { id: id } }) });
     });
   g_release_flags_templates.command("list")
     .description("List gate templates")
     .option("--q <value>", "Case-insensitive substring filter across the resource's human-readable text columns (e.g. `name`, `title`, `description`). OR-matched across those columns; omit to return everything.")
     .option("--query <value>", "Deprecated alias for `q`, kept working for one release. Prefer `q`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.listGateTemplates({ client, query: clean({ q: str(opts.q), query: str(opts.query) }), body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.listGateTemplates({ client, query: clean({ q: str(opts.q), query: str(opts.query) }) }) });
     });
   g_release_flags_templates.command("create")
     .description("Create a gate template")
@@ -1977,9 +1912,8 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_flags_templates.command("get")
     .description("Get one gate template")
     .argument("<id>", "Built-in slug (`country`) or customer template id (`gtpl_…`).")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: false, invoke: (client) => api.getGateTemplate({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: false, invoke: (client) => api.getGateTemplate({ client, path: { id: id } }) });
     });
   g_release_flags_templates.command("update")
     .description("Update a gate template")
@@ -1996,8 +1930,7 @@ export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {
   g_release_flags_templates.command("archive")
     .description("Delete a gate template")
     .argument("<id>", "Customer template id (`gtpl_…`) or its `name`.")
-    .option("--data <value>", "Request body as a JSON object.")
     .action(async (id, opts) => {
-      await ctx.run({ mutates: true, invoke: (client) => api.deleteGateTemplate({ client, path: { id: id }, body: json(opts.data) as never }) });
+      await ctx.run({ mutates: true, invoke: (client) => api.deleteGateTemplate({ client, path: { id: id } }) });
     });
 }

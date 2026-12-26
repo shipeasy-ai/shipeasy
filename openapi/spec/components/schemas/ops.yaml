@@ -305,6 +305,11 @@ GetOpsItemResponse:
     updatedAt:
       type: string
       description: ISO-8601 last-update timestamp.
+    brain:
+      type: array
+      items:
+        $ref: ./brain.yaml#/BrainBriefNote
+      description: The item's brain brief — up to five decisions, pitfalls and conventions tied to it, best first. Read them before you design; follow them, or say why not. Filled for an agent's read; empty for a person's and when the project's memory is off. `ops brain brief --item <n>` returns more.
   required:
     - id
     - number
@@ -317,6 +322,7 @@ GetOpsItemResponse:
     - related
     - owner
     - createdAt
+    - brain
   additionalProperties: {}
   description: "One queue item, any of the five types. Shared fields apply to all; `stepsToReproduce`/`actualResult`/`expectedResult` are bug-specific, `description`/`useCase` feature-specific. The auto-collected browser fields (page URL, user-agent, viewport) live under `context.browser` for bug/feature. `context` also carries the hydrated per-type payload for auto-filed `error`/`alert`/`measure_plan` tickets, `attachments` lists any uploaded files, and `related` gives deep links to the underlying resources."
 OpsItemOwner:
@@ -2133,6 +2139,11 @@ AckOpsItemResponse:
     startedAt:
       type: string
       description: ISO-8601 timestamp the run started (the ack time).
+    brain:
+      type: array
+      items:
+        $ref: ./brain.yaml#/BrainBriefNote
+      description: The item's brain brief — up to five decisions, pitfalls and conventions tied to it, best first. Read them before you design; follow them, or say why not. Empty for a human ack and when the project's memory is off. `ops brain brief --item <n>` returns more.
   required:
     - id
     - number
@@ -2142,8 +2153,9 @@ AckOpsItemResponse:
     - connectorName
     - sessionId
     - startedAt
+    - brain
   additionalProperties: false
-  description: Response for `POST /api/admin/ops/{handle}/ack` — the opened run.
+  description: Response for `POST /api/admin/ops/{handle}/ack` — the opened run, and the item's brain brief.
 OpsAgentProfile:
   type: object
   properties:

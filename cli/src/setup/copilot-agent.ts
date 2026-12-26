@@ -1,13 +1,16 @@
 import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { brainBlock } from "@shipeasy/openapi/custom";
 
 /**
  * MIRROR of `@shipeasy/core`'s `buildCopilotAgentFile` — the CLI lives in the
  * `marketplace` submodule and can't import `@shipeasy/core`, so this reproduces
  * the same `.github/agents/shipeasy.agent.md` bytes. Keep the two in lockstep
  * (same pattern as `trigger-prompt.ts` ↔ `TRIGGER-INSTALL.md`); the UI renders the
- * core copy, `shipeasy setup` writes this one.
+ * core copy, `shipeasy setup` writes this one. `__tests__/copilot-agent-parity.test.ts`
+ * compares the two builders' output whenever the monorepo is checked out around
+ * this repo.
  */
 
 export const COPILOT_AGENT_NAME = "shipeasy";
@@ -67,6 +70,9 @@ export function buildCopilotAgentFile(opts: { projectId: string; mcpBaseUrl?: st
     "4. Flip the item to `ready_for_qa` via the MCP tools.",
     "5. Never merge, and never touch more than one item per pull request. If the",
     "   queue is empty, stop cleanly.",
+    "",
+    // The same three habits every launch prompt carries (`brain-words.ts`).
+    ...brainBlock(),
   ].join("\n");
 
   return { path: COPILOT_AGENT_FILE_PATH, content: `${frontmatter}\n\n${body}\n` };

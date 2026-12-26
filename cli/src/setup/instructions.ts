@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { brainBlock } from "@shipeasy/openapi/custom";
 import type { InstallCtx } from "./agents";
 
 const START = "<!-- shipeasy:start -->";
@@ -9,6 +10,10 @@ const END = "<!-- shipeasy:end -->";
  * The shared guidance every agent gets — what Shipeasy is, that the MCP server
  * is wired up, and the entry-point workflows. Kept framework-agnostic so the
  * same body works in AGENTS.md, Cursor rules, and Copilot instructions.
+ *
+ * It ends with the three project-brain habits, in the same words the launch
+ * prompts and both MCP servers use (`brain-words.ts`): an agent that opens this
+ * repo with no ops item in hand still reads the brief before it designs.
  */
 export function instructionsBody(): string {
   return `## Shipeasy
@@ -27,7 +32,9 @@ Don't guess the API — discover it first:
   pull the docs with the MCP \`docs_get\` tool or \`shipeasy docs get\`.
 
 Read flags/experiments through the Shipeasy SDK (it caches — never re-fetch on the hot path) and
-report errors via its error primitive.`;
+report errors via its error primitive.
+
+${brainBlock().join("\n")}`;
 }
 
 /** Insert or replace the marker-fenced Shipeasy block in shared markdown. */

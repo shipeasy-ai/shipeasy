@@ -96,6 +96,8 @@ export interface ExpectState {
   alerts?: string[];
   /** ops queue items (bugs/features) — matched on title/summary. */
   ops?: string[];
+  /** project-brain notes (a recorded decision, a taught lesson) — matched on title. */
+  brain?: string[];
 }
 
 /** One MCP tool call: suffix name + its stringified input (for arg checks). */

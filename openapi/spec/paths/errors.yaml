@@ -490,5 +490,8 @@
       - NOT_FOUND
     x-cli:
       name: series
+      # A POST that only reads (the window rides the body): no project binding
+      # needed, and MCP clients see a read-only tool.
+      readOnly: true
       positional:
         - id

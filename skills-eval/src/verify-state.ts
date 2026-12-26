@@ -9,7 +9,7 @@ import type { EnvConfig } from "./prepare-env.js";
  * what we ultimately care about.
  */
 export type StateType =
-  | "events" | "metrics" | "experiments" | "flags" | "killswitches" | "alerts" | "ops";
+  | "events" | "metrics" | "experiments" | "flags" | "killswitches" | "alerts" | "ops" | "brain";
 
 /** admin API list endpoint per resource type (flags are "gates" internally). */
 const ENDPOINT: Record<StateType, string> = {
@@ -20,6 +20,9 @@ const ENDPOINT: Record<StateType, string> = {
   killswitches: "killswitches",
   alerts: "alert-rules",
   ops: "ops",
+  // The project brain's notes, newest first (a search with no query). Stubs and
+  // merged notes are left out by the endpoint itself — neither is knowledge.
+  brain: "brain/notes?limit=100",
 };
 
 /** Per type, name-substrings that must exist after the run (case-insensitive). */
@@ -43,15 +46,26 @@ async function fetchNames(cfg: EnvConfig, type: StateType): Promise<string[]> {
     fetch(url, { headers: { "X-SDK-Key": cfg.token, "X-Project-Id": cfg.projectId } }),
   );
   if (!res.ok) return [];
-  const body: unknown = await res.json();
+  return namesFrom(await res.json());
+}
+
+/**
+ * The resource names in a list response. Lists come back as a bare array, as
+ * `{ data: [...] }`, or — the brain search — as `{ notes: [...] }`.
+ */
+export function namesFrom(body: unknown): string[] {
+  const wrapped = body as { data?: unknown; notes?: unknown } | null;
   const arr: unknown[] = Array.isArray(body)
     ? body
-    : Array.isArray((body as { data?: unknown[] })?.data)
-      ? (body as { data: unknown[] }).data
-      : [];
+    : Array.isArray(wrapped?.data)
+      ? wrapped.data
+      : Array.isArray(wrapped?.notes)
+        ? wrapped.notes
+        : [];
   return arr
     .map((x) => {
-      // Most resources have `name`; ops items (bugs/features) use title/summary.
+      // Most resources have `name`; ops items (bugs/features) and brain notes
+      // use title/summary.
       const o = x as { name?: unknown; title?: unknown; summary?: unknown };
       return String(o?.name ?? o?.title ?? o?.summary ?? "");
     })

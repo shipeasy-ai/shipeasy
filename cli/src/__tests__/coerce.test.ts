@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { makeCoercer, scalarType } from "../../scripts/coerce.mjs";
-import { list, strOrNull } from "../commands/_gen-runtime";
+import { REPEATABLE, admitsString, makeCoercer, scalarType } from "../../scripts/coerce.mjs";
+import { collect, items, list, scalar, strOrNull } from "../commands/_gen-runtime";
 
 /** Stand-in for the generator's spec-aware $ref resolver. */
 const SCHEMAS: Record<string, unknown> = {
@@ -47,11 +47,22 @@ describe("coercer", () => {
     expect(coerce({ type: "array", items: { $ref: "#/OpsItemStatus" } })).toBe("list");
   });
 
-  it("keeps free-text and non-string arrays JSON-only (their items can hold commas)", () => {
-    expect(coerce({ type: "array", items: { type: "string" } })).toBe("json");
-    expect(coerce({ type: "array", items: { type: "string", maxLength: 120 } })).toBe("json");
+  // Free text can hold commas, so it is never split — one item per occurrence.
+  it("gives a free-text array one item per flag occurrence", () => {
+    expect(coerce({ type: "array", items: { type: "string" } })).toBe("items");
+    expect(coerce({ type: "array", items: { type: "string", maxLength: 120 } })).toBe("items");
+    // `"Two" | { label, why }` — a bare word is a legal item.
+    const labelOrObject = { anyOf: [{ type: "string", maxLength: 200 }, { type: "object" }] };
+    expect(admitsString(labelOrObject)).toBe(true);
+    expect(coerce({ type: "array", items: labelOrObject })).toBe("items");
+    expect(REPEATABLE.has("items") && REPEATABLE.has("list")).toBe(true);
+  });
+
+  it("keeps arrays no bare word can be an item of JSON-only", () => {
     expect(coerce({ type: "array", items: { type: "object" } })).toBe("json");
     expect(coerce({ type: "array", items: { type: "integer" } })).toBe("json");
+    expect(coerce({ type: "array", items: { anyOf: [{ type: "object" }, { type: "integer" }] } })).toBe("json");
+    expect(REPEATABLE.has("json")).toBe(false);
   });
 
   it("unwraps a nullable union to its single real branch", () => {
@@ -85,8 +96,16 @@ describe("coercer", () => {
     expect(coerce({ anyOf: [{ type: "integer" }, { type: "number" }] })).toBe("num");
   });
 
-  it("falls back to json for genuinely mixed or non-scalar unions", () => {
-    expect(coerce({ anyOf: [{ type: "string" }, { type: "integer" }] })).toBe("json");
+  // `--item T-12` on a `string | integer` field used to die in json() with
+  // `expected JSON, got "T-12"` — a bare word is a legal value there.
+  it("takes a bare word for a scalar union with a string in it", () => {
+    expect(coerce({ anyOf: [{ type: "string" }, { type: "integer" }] })).toBe("scalar");
+    expect(coerce({ anyOf: [{ type: "string" }, { type: "integer" }, { type: "null" }] })).toBe("scalar");
+  });
+
+  it("falls back to json for non-scalar unions and string-less mixed ones", () => {
+    expect(coerce({ anyOf: [{ type: "boolean" }, { type: "integer" }] })).toBe("json");
+    expect(coerce({ anyOf: [{ type: "string" }, { type: "object" }] })).toBe("json");
     expect(coerce({ anyOf: [{ type: "object" }, { type: "object" }] })).toBe("json");
     expect(coerce({ allOf: [{ type: "string" }] })).toBe("json");
   });
@@ -102,6 +121,47 @@ describe("list (runtime)", () => {
     expect(list('["a,b", "c"]')).toEqual(["a,b", "c"]);
     expect(list("null")).toBeNull();
     expect(list(undefined)).toBeUndefined();
+  });
+});
+
+describe("repeatable flags (runtime)", () => {
+  it("collect keeps every occurrence", () => {
+    expect(collect("a", undefined)).toEqual(["a"]);
+    expect(collect("b", ["a"])).toEqual(["a", "b"]);
+  });
+
+  it("list merges repeats, each still a comma list", () => {
+    expect(list(["ios", "checkout, payments"])).toEqual(["ios", "checkout", "payments"]);
+    expect(list(["ios,checkout"])).toEqual(["ios", "checkout"]);
+    expect(list(['["a,b"]'])).toEqual(["a,b"]);
+    expect(list(["null"])).toBeNull();
+  });
+
+  it("items takes each occurrence verbatim, commas and all", () => {
+    expect(items(["Retry until success", "No retry, ever"])).toEqual(["Retry until success", "No retry, ever"]);
+    expect(items("one")).toEqual(["one"]);
+    expect(items(undefined)).toBeUndefined();
+  });
+
+  it("items still takes what json() took: an array, an object, null", () => {
+    expect(items(['["a","b"]'])).toEqual(["a", "b"]);
+    expect(items(['{"label":"Two","why":"too slow"}', "Five"])).toEqual([{ label: "Two", why: "too slow" }, "Five"]);
+    expect(items(["null"])).toBeNull();
+    // Text that merely starts with a bracket is text.
+    expect(items(["[WIP] rename the flag"])).toEqual(["[WIP] rename the flag"]);
+  });
+});
+
+describe("scalar (runtime)", () => {
+  it("sends a JSON primitive when the value is one, the word otherwise", () => {
+    expect(scalar("42")).toBe(42);
+    expect(scalar("true")).toBe(true);
+    expect(scalar("null")).toBeNull();
+    expect(scalar("T-12")).toBe("T-12");
+    expect(scalar("#42")).toBe("#42");
+    expect(scalar('"42"')).toBe("42");
+    expect(scalar('{"a":1}')).toBe('{"a":1}');
+    expect(scalar(undefined)).toBeUndefined();
   });
 });
 

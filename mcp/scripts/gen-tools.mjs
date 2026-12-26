@@ -9,6 +9,9 @@
 //                      `x-mcp.required` (optional over HTTP, mandatory for an
 //                      agent — the dispatch refuses the call without it)
 //   • hidden ops     ← `x-mcp.hidden: true` drops an op from MCP only (the CLI keeps it)
+//   • read/write     ← the HTTP method: GET reads; `x-cli.readOnly: true` marks a POST
+//                      that only reads. Drives the binding guard (GENERATED_MUTATES)
+//                      and the `readOnlyHint` annotation — never the operationId
 //   • tool defaults  ← a query param's `x-mcp.default` replaces its HTTP default
 //                      (e.g. `ops_list` lists `open` items unless asked for more)
 //   • inputSchema    ← path params + query params + request-body properties
@@ -84,6 +87,15 @@ const mcpDescription = (op) => {
   return d ? String(d).replace(/\s+/g, " ").trim() : null;
 };
 const firstSentence = (s) => (s ? String(s).replace(/\s+/g, " ").trim().split(/(?<=\.)\s/)[0] : "");
+
+// Read or write? A write needs a bound project (server.ts answers `notBound`
+// without one) and is advertised as a non-read-only tool. The HTTP method
+// decides — GET reads — with `x-cli.readOnly: true` for the rare POST that only
+// reads because its arguments ride the body (a series window). The operationId
+// is NOT consulted: `searchBrainNotes` is a GET that the old `list*`/`get*`
+// prefix rule called a write, so an unbound agent could not search the brain.
+// Kept in step with cli/scripts/op-shape.mjs (same rule, same extension).
+const isReadOperation = (method, xcli) => String(method).toLowerCase() === "get" || xcli?.readOnly === true;
 
 // Strip vendor extensions / examples and resolve any stray $ref so the property
 // schema is a clean JSON Schema for `inputSchema`. (Component schemas are already
@@ -185,10 +197,10 @@ for (const [, item] of Object.entries(spec.paths)) {
       const verbBodyProps = variantRef ? bodyPropsOf(deref({ $ref: variantRef })) : bodyProps;
       const name = [...segs, ...nameParts].join("_").replace(/-/g, "_");
       if (OVERRIDDEN.has(name)) continue;
-      const mutates = !op.operationId.startsWith("list") && !op.operationId.startsWith("get");
+      const mutates = !isReadOperation(method, xcli);
       // MCP tool annotations — let clients (Claude, etc.) bucket read-only vs
       // write vs destructive tools instead of dumping everything into "other".
-      // Derived from the HTTP method + x-cli verb: GET/list/get = read-only; the
+      // Derived from the HTTP method + x-cli verb: a read (see isReadOperation) is read-only; the
       // canonical destructive verb is `archive` (a soft-delete on the `delete`
       // method — the spec forbids a hard `delete`).
       const destructive = method === "delete" || String(v.name) === "archive";

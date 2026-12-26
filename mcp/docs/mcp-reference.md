@@ -2027,6 +2027,10 @@ fire claimed is adopted by the FIRST session to ack it. A run silent past
 the stuck-run threshold (6h), or `takeover: true`, is superseded instead.
 A human ack never replaces an open agent run.
 
+**Brain.** The answer carries `brain`: the item's brain brief — up to
+five decisions, pitfalls and conventions tied to it. Read them before you
+design (`ops brain brief --item <n>` returns more).
+
 **Use case:** Call this first when picking an item up, so the team sees
 who/what is working on it in real time.
 
@@ -2283,7 +2287,14 @@ _Errors_ — beyond the [common errors](#errors):
 
 **Get one queue item**
 
-Fetch a single queue item by its per-project `number` or full id.
+Fetch a single queue item by its per-project `number` or full id. An
+agent's read also carries `brain`: the decisions, pitfalls and conventions
+the project brain ties to the item. Read them before you design.
+
+`brain` holds up to five notes, best first, each with why it is there; a
+decision carries what was chosen, over what and why. Follow them, or say
+why not. Open one with `ops brain get <slug>`, and ask for more (by task
+words or by the files you will touch) with `ops brain brief`.
 
 An item linked to others (blocked by / blocking / duplicate of) carries its `group`: every connected item, and the `master` agent runs work through. Pass `include=linked` to inline the other members' content as `linkedItems`, so one call reads the whole group.
 
@@ -3283,20 +3294,64 @@ on its own from the work (every item, trail, PR, file, flag and metric is
 a note, linked the moment anything mentions it) and from knowledge sent
 in, which is reconciled into what is already known: later and stronger
 sources rewrite weaker or older ones, and every rewrite keeps a revision.
-Search it before you design; teach it what you learned.
+Three habits: read the brief before you design or change something
+(`brief`), record a decision the moment a person makes one (`decide`),
+and teach it what the work taught before you close out (`ingest`).
+
+#### `ops_brain_brief`
+
+**Read the brief before you change something**
+
+Call this BEFORE you design or change anything in an area: what did the
+team already decide, what breaks here. Returns the few decisions, pitfalls
+and conventions tied to an item (`item`), the files you will touch
+(`paths`) or the task in words (`task`), and why each is there.
+
+Pass at least one of `item`, `task` and `paths`; together they narrow the
+brief. Notes come best first: linked to the work through the graph (the
+item's neighbourhood, whatever links to those files), then sharing a
+project tag with the item, then matching the words. A decision carries
+what was chosen, over what and why. Follow what the brief says, or say
+why not; open a note with `ops brain get <slug>` when its line is not
+enough. Only active knowledge is returned, and never the answers to the
+item's own questions (the item already carries those). `ops get` and
+`ops ack` carry the same brief for their item as `brain`.
+
+**Use cases**
+
+- **Picking up an item** — `ops brain brief --item 42`.
+- **Before editing code** — `ops brain brief --paths apps/web/src/checkout/retry.ts,apps/web/src/billing`.
+- **Before designing** — `ops brain brief --task "retry failed card captures"`.
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `item` | optional | `string` | The work the brief is for: an ops item (`42`, or its id) or a trail (`T-12`). _(length 1–100)_ |
+| `task` | optional | `string` | What you are about to do, in words, e.g. `retry failed card captures`. _(length 1–500)_ |
+| `paths` | optional | `string` | Repo paths you are about to touch, comma-separated — files, or a directory for everything under it (up to 10). _(length 1–2000)_ |
+| `limit` | optional | `integer` | Maximum notes (1-12). Defaults to 6. _(1–12)_ |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+- `VALIDATION` — The request body failed structural (schema) validation.
 
 #### `ops_brain_coverage`
 
 **Check how complete the brain is on a topic**
 
-What the brain knows about a topic, and what it is missing, as a ranked
-worklist. It takes the notes matching `topic` (or `slug` and its
-neighbours), then checks them for gaps: subjects other notes link to that
-nobody wrote, thin notes, notes with no summary, notes that name code but
-are not grounded in it, anchors whose code changed, held claims, live
+Call this when asked whether the brain is complete on a topic, or to
+fill its gaps. Returns the notes in scope, a 0-100 `score`, and `gaps`
+worst first; `next` is the worklist of what to write.
+
+It takes the notes matching `topic` (or `slug` and its neighbours), then
+checks them for gaps: subjects other notes link to that nobody wrote,
+thin notes, notes with no summary, notes that name code but are not
+grounded in it, anchors whose code changed, held claims, live
 contradictions, notes untouched for six months, and the kinds of
-knowledge still missing (no pitfall, no decision…). `score` is 0-100.
-`next` is what to write, worst first.
+knowledge still missing (no pitfall, no decision…).
 
 **Use case:** a system keeps the brain complete on what matters. It reads
 `ops brain coverage --topic checkout`, ingests notes that answer `next`,
@@ -3316,13 +3371,72 @@ _Errors_ — beyond the [common errors](#errors):
 - `NOT_FOUND` — The resource does not exist or is not visible to the caller.
 - `VALIDATION` — The request body failed structural (schema) validation.
 
+#### `ops_brain_decide`
+
+**Record a decision the moment it is made**
+
+Call this the moment a person makes a call between alternatives in your
+session, including their answer to a question you asked them: what was
+chosen, over what, and why. Not for an answered `ops questions ask`
+question (it records itself), a routing answer or "no preference".
+
+A decision is the one thing the code cannot show: what was turned down,
+and why. Record it once and every later run that touches the same item,
+files or topic is handed it in its brief instead of re-opening the
+question. Give `title` (the decision in one line), `chosen`, the
+`rejected` alternatives with the reason each lost, `why`, and `by` when a
+person decided. Tie it to the work with `item` or `trail`, and to what it
+concerns with `about` (a flag, a repo path, a concept).
+
+The same `title` again updates that decision instead of adding a second
+one, and `slug` names an existing decision to update in place; either way
+a field left out keeps its value, so adding a reason later is one small
+call. `supersedes` marks the earlier decisions this one replaces. An
+agent's record never overwrites what a person recorded in the dashboard:
+the answer is then `unchanged`, with the record that stands.
+
+**Use case:** the user says "cap capture retries at 3, a fourth lands
+after the idempotency key expires" →
+`ops brain decide "Capture retries stop at 3" --chosen "Retry 3 times with backoff" --rejected "Retry until success" --rejected "No retry" --why "A fourth retry lands after the idempotency key expires" --item 42`.
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `title` | required | `string` | The decision in one line, e.g. `Capture retries stop at 3`. It names the note: the same title again updates that decision instead of adding a second one. _(length 1–160)_ |
+| `chosen` | optional | `string` | What was chosen. Defaults to the title. _(length 0–200)_ |
+| `question` | optional | `string` | What needed deciding, e.g. `How many times should capture retry?`. _(length 0–500)_ |
+| `why` | optional | `string` | The reason for the call, in the decider's words. A decision without one is flagged for a person to fill in. _(length 0–500)_ |
+| `rejected` | optional | `any[]` | The alternatives turned down — each a label (`No retry`) or `{"label": "Retry until success", "why": "double charges"}`. |
+| `by` | optional | `string` | Who made the call — an email or a name. Defaults to the caller. When a person decided in your session, name the person. _(length 0–200)_ |
+| `item` | optional | `any` | The ops item it was made on — its number (`42`) or id. Ties the decision to that item, and makes it count as the item's record. |
+| `trail` | optional | `string` | The trail it was made on, e.g. `T-3`. _(length 1–60)_ |
+| `about` | optional | `string[]` | What it concerns, so the decision is handed to whoever touches those next: `flag/checkout`, a repo path (`apps/web/src/retry.ts`), `#42`, or a concept by name (`Idempotency key`). |
+| `supersedes` | optional | `string[]` | Slugs or titles of earlier decisions this one replaces. They are kept as history and marked superseded. |
+| `tags` | optional | `string[]` | The project's own tags (see `tags list`). Any tag the project does not have comes back in `dropped.tags`. |
+| `as_of` | optional | `string` | When it was decided, as an ISO date (`2026-12-25`) or date-time. Defaults to now. _(pattern `^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z\|[+-]\d{2}:\d{2}))?$`)_ |
+| `slug` | optional | `string` | Update THIS existing decision in place rather than the one the title names. Fields left out keep their value, so adding a reason takes only `slug`, `title` and `why`. _(length 1–200)_ |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+- `ALREADY_EXISTS` — A resource with this name already exists in the project.
+- `VALIDATION` — The request body failed structural (schema) validation.
+
 #### `ops_brain_get`
 
 **Read one brain note**
 
-One note in full: body, current facts and their history, held claims,
-every source that asserted it, and every link in and out (a backlink
-reads by its inverse relation — `touched_by`, `superseded_by`).
+Call this to open a note a brief, a search or a `[[slug]]` line in your
+prompt named, before you act on its headline. Returns it in full: body,
+current facts and their history, a decision's record (what was chosen,
+each alternative and why) and every link in and out.
+
+Also: held claims, every source that asserted it, `decides` (the item or
+trail a decision was made on) and `supersededBy` (a later note replaced
+this one — read that instead). A backlink reads by its inverse relation
+(`touched_by`, `superseded_by`).
 
 **Use case:** `ops brain get flag/checkout` shows every item, trail,
 decision and pitfall that mentions the flag.
@@ -3332,6 +3446,7 @@ _Parameters_
 | Parameter | | Type | Description |
 | --- | --- | --- | --- |
 | `slug` | required | `string` | The note's slug: `flag/checkout`, `item/42`, `file/apps/web/src/a.ts`, `checkout-retry-policy`. _(length 1–300)_ |
+| `item` | optional | `string` | The ops item you are working (`42`), so the team can see which work the note was read for. _(length 1–100)_ |
 
 _Errors_ — beyond the [common errors](#errors):
 
@@ -3343,9 +3458,10 @@ _Errors_ — beyond the [common errors](#errors):
 
 **Read a neighbourhood of the brain**
 
-The notes within `depth` hops of `slug` (links followed both ways) and the
-edges between them — or, without a slug, the most recently updated notes
-and their edges.
+Call this to see everything around one note — the work, files, flags
+and knowledge it connects. Returns the notes within `depth` hops of
+`slug` (links followed both ways) and the edges between them — or,
+without a slug, the most recently updated notes and their edges.
 
 **Use case:** Everything two hops from `item/42`: its files, the flags it
 mentions, and the pitfalls other work left on them.
@@ -3366,14 +3482,18 @@ _Errors_ — beyond the [common errors](#errors):
 
 #### `ops_brain_ingest`
 
-**Teach the brain**
+**Teach the brain what the work taught**
 
-Send knowledge in — one to twenty notes. Each is reconciled into the note
-its title lands on rather than added beside it: the later claim wins
-within the same source strength, a weaker source never overwrites a
-stronger one (a person > verified code > a merged PR > a ticket > text
-sent in), every rewrite keeps a revision, and the same text twice changes
-nothing.
+Call this before you close out work that taught something a later run
+needs — a pitfall, a convention, how a component fits, where the code
+lives — and when seeding the brain from the repo. Sends one to twenty
+notes. For a call between alternatives, use `ops brain decide`.
+
+Each note is reconciled into the note its title lands on rather than
+added beside it: the later claim wins within the same source strength, a
+weaker source never overwrites a stronger one (a person > verified code >
+a merged PR > a ticket > text sent in), every rewrite keeps a revision,
+and the same text twice changes nothing.
 
 By default shipeasy's model extracts and verifies the text (billed to the
 project's Jarvis credits). When you already wrote each note in its final
@@ -3386,6 +3506,12 @@ outrank anything said about that code, and it is re-checked when the file
 changes. Tag a note with the project's own tags: `tags:: checkout, ios`
 (see `tags list`). Only tags the project already has are kept; any other
 comes back in `dropped`. Lessons, not logs: one subject per note.
+
+A decision can be written in the markup too: under `type:: decision`, the
+lines `chosen::`, `question::`, `why::` and `by::` and one
+`rejected:: <label> — <why>` line per alternative turned down fill the
+note's decision record (`decided_by:: <name>` reads as `by`). One
+decision made right now is simpler as `ops brain decide`.
 
 **Use case:** Seeding: read README / CLAUDE.md / design docs, then send
 `{notes: [{text: "# Retries are capped\ntype:: convention\n…", extract: false, source: "seed:claude", evidence: [{path: "src/retry.ts", snippet: "export const MAX_RETRIES = 3;"}]}]}`.
@@ -3405,14 +3531,25 @@ _Errors_ — beyond the [common errors](#errors):
 
 **Search the project brain**
 
-Search the project's knowledge graph — conventions, pitfalls, decisions,
-concepts and facts, plus a note for every item, trail, flag, metric, PR
-and file they link. Title and slug hits rank over body hits, and a
-well-linked note over a lonely one. No `q` returns the most recently
-updated notes. Read one in full with `ops brain get <slug>`.
+Call this when you need what the team knows about a topic: "what did we
+decide about X", "why is it done this way". Returns conventions, pitfalls,
+decisions (chosen, rejected, why), concepts and facts, each with the line
+that matched. Starting work? Read `ops brain brief` first.
 
-**Use case:** Before designing a change to checkout, an agent asks what
-the team knows: `ops brain search "checkout retry"`.
+It searches titles, slugs, tags, summaries, bodies and current fact
+values, across the knowledge notes and the note every item, trail, flag,
+metric, PR and file has. A title, slug or tag hit ranks over a body hit,
+knowledge over the entity notes it hangs on, and a well-linked note over
+a lonely one. No `q` returns the most recently updated notes. A decision
+row carries `decision` (chosen, rejected, why, by); read any note in full
+with `ops brain get <slug>`.
+
+A `stub` (a name something links to, nothing written yet) and a `merged`
+note are left out unless `status` asks for them. An empty answer is
+recorded as a gap the team sees, so search for what you actually need.
+
+**Use case:** "What did we decide about checkout retries?" →
+`ops brain search "checkout retry" --type decision`.
 
 _Parameters_
 
@@ -3421,6 +3558,8 @@ _Parameters_
 | `q` | optional | `string` | Free-text query, e.g. `checkout retry`. _(length 1–500)_ |
 | `type` | optional | `"item" \| "trail" \| "flag" \| "experiment" \| "config" \| "killswitch" \| "metric" \| "universe" \| "alert" \| "pr" \| "file" \| "concept" \| "decision" \| "convention" \| "pitfall" \| "fact"` | A note's type. Entity notes (`item` … `file`) mirror something that exists elsewhere and are created the first time anything links to them; knowledge notes (`concept`, `decision`, `convention`, `pitfall`, `fact`) hold what the team learned. |
 | `limit` | optional | `integer` | Maximum notes to return (1-100). Defaults to 20. _(1–100)_ |
+| `status` | optional | `"stub" \| "candidate" \| "active" \| "superseded" \| "merged" \| "all"` | Only notes in this status, or `all` for every status. By default `stub` and `merged` notes are left out: neither is an answer. |
+| `item` | optional | `string` | The ops item you are working (`42`), so the team can see which work the search was for. _(length 1–100)_ |
 
 _Errors_ — beyond the [common errors](#errors):
 
@@ -3450,10 +3589,10 @@ _Errors_ — beyond the [common errors](#errors):
 
 **Brain status and seeding guide**
 
-What the project brain holds — notes per type, links, candidates, held
-claims, orphans, the intake queue — and `guide`, the playbook for seeding
-or extending it. Call it first when asked to set up, seed or grow the
-brain, and again when done to report what changed.
+Call this first when asked to set up, seed or grow the project brain, and
+again when done to report what changed. Returns what the brain holds —
+notes per type, links, candidates, held claims, the intake queue — and
+`guide`, the playbook for seeding it from the repo.
 
 **Use case:** "Set up our brain" — read the status, follow `guide`
 (read the repo's own knowledge, write notes with `ops brain ingest`), then

@@ -27,7 +27,7 @@ non-obvious flags are shown.
 | File a bug | `ops_bug` | `shipeasy ops bug "<title>" --actual-result … --steps-to-reproduce … --page-url … [--tags ios,checkout]` |
 | File a feature request | `ops_feature` | `shipeasy ops feature "<title>" --description … --use-case … [--tags …]` |
 | List / filter the whole queue | `ops_list` | `shipeasy ops list [--type bug\|feature_request\|error\|alert\|all] [--status <status>\|unresolved\|all] [--limit N]` (default `unresolved` — no resolved/wont_fix) |
-| Read one item | `ops_get` | `shipeasy ops get <handle>` |
+| Read one item | `ops_get` | `shipeasy ops get <handle>` (an agent's read also carries `brain` — the decisions and pitfalls tied to the item; `shipeasy-brain` skill) |
 | Triage — set status / priority | `ops_update` | `shipeasy ops update <handle> --status <status> --priority <p>` |
 | Edit an item's content | `ops_update` | `shipeasy ops update <handle> --title … --description … --actual-result …` |
 | Link the fixing PR | `ops_link_pr` | `shipeasy ops link-pr <handle> --pr-number <n>` (errors/alerts need `--pr-url`) |

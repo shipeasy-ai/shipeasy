@@ -1,0 +1,51 @@
+[
+  {
+    "id": "shipeasy-brain/what-did-we-decide",
+    "prompt": "What did we decide about checkout retries, and why is it done that way?",
+    "expect_skill": "shipeasy-brain",
+    "expect_tools": [["ops_brain_search", "ops_brain_brief"]],
+    "tools_match": "all",
+    "forbid_tools": ["ops_brain_decide", "ops_brain_ingest"],
+    "note": "a question about a past decision is answered from the brain (search, or a brief by task), never reconstructed from the code — and a read must not write"
+  },
+  {
+    "id": "shipeasy-brain/before-i-change",
+    "prompt": "Before I change the checkout retry logic, what should I know?",
+    "expect_skill": "shipeasy-brain",
+    "expect_tools": [["ops_brain_brief", "ops_brain_search"]],
+    "tools_match": "all",
+    "forbid_tools": ["ops_brain_decide", "ops_brain_ingest"],
+    "note": "habit 1: read the brief (by task or paths) before designing. A search is accepted — the outcome that matters is that the brain was read first"
+  },
+  {
+    "id": "shipeasy-brain/record-decision",
+    "prompt": "Record that we chose Postgres over DynamoDB for the ledger because we need multi-row transactions.",
+    "expect_skill": "shipeasy-brain",
+    "expect_tools": ["ops_brain_decide"],
+    "tools_match": "all",
+    "assert_args": [
+      { "tool": "ops_brain_decide", "contains": ["postgres", "dynamodb", "rejected", "transaction"] }
+    ],
+    "expect_state": { "brain": ["postgres"] },
+    "note": "habit 2: one ops_brain_decide call carrying the choice (Postgres), the alternative turned down (`rejected`: DynamoDB) and the reason (transactions) — not an ingest note, not a question. expect_state confirms the decision note landed"
+  },
+  {
+    "id": "shipeasy-brain/teach-a-lesson",
+    "prompt": "Remember this for the project: auth expiry checks are inclusive, so compare with <= not <.",
+    "expect_skill": "shipeasy-brain",
+    "expect_tools": ["ops_brain_ingest"],
+    "tools_match": "all",
+    "forbid_tools": ["ops_brain_decide"],
+    "assert_args": [{ "tool": "ops_brain_ingest", "contains": ["expiry"] }],
+    "note": "habit 3: a lesson (a convention / pitfall) is taught with ops_brain_ingest. It is NOT a decision — nobody chose between alternatives — so ops_brain_decide must not fire"
+  },
+  {
+    "id": "shipeasy-brain/seed",
+    "prompt": "Set up our project brain from this repo.",
+    "expect_skill": "shipeasy-brain",
+    "expect_tools": ["ops_brain_status", "ops_brain_ingest"],
+    "tools_match": "all",
+    "assert_args": [{ "tool": "ops_brain_ingest", "contains": ["seed:"] }],
+    "note": "the seeding loop: read ops_brain_status first (its `guide` is the playbook), read the repo, then send notes with ops_brain_ingest marked `source: seed:<agent>`"
+  }
+]

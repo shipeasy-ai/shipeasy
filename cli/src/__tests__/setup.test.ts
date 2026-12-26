@@ -38,6 +38,7 @@ import {
   vscodeUserMcpPath,
 } from "../setup/agents";
 import {
+  instructionsBody,
   upsertMarkedBlock,
   writeAgentsMd,
   writeCopilotInstructions,
@@ -210,6 +211,24 @@ describe("codexTomlSnippet", () => {
   it("pins a bound project via the project-scoped URL (Codex has no header support)", () => {
     const s = codexTomlSnippet("proj_42");
     expect(s).toContain('url = "https://mcp.shipeasy.ai/p/proj_42/mcp"');
+  });
+});
+
+describe("instructionsBody", () => {
+  // AGENTS.md / Copilot instructions / the Cursor rule all carry this body. An
+  // agent that opens the repo with no ops item in hand must still learn the
+  // three project-brain habits, in the launch prompts' own words.
+  it("ends with the three project-brain habits", () => {
+    const body = instructionsBody();
+    const lines = body.split("\n");
+    const at = lines.findIndex((l) => l.startsWith("Project brain"));
+    expect(at).toBeGreaterThan(0);
+    const habits = lines.slice(at + 1);
+    expect(habits).toHaveLength(3);
+    expect(habits[0]).toContain("`ops_brain_brief`");
+    expect(habits[0]).toContain("`shipeasy ops brain brief --item <n>`");
+    expect(habits[1]).toContain("`ops_brain_decide`");
+    expect(habits[2]).toContain("`ops_brain_ingest`");
   });
 });
 

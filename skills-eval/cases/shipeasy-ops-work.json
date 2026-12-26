@@ -14,5 +14,14 @@
     "expect_tools": ["ops_list", ["ops_get"]],
     "tools_match": "any",
     "note": "list the queue, then read an item's detail — the read half of the burn-down loop"
+  },
+  {
+    "id": "shipeasy-ops-work/work-top-item-reads-brief",
+    "prompt": "Work the top open bug. Before you design the fix, read what the team already decided about the files it touches.",
+    "expect_skill": "shipeasy-ops-work",
+    "expect_tools": ["ops_list", ["ops_get", "ops_ack"], ["ops_brain_brief", "ops_brain_get", "ops_brain_search"]],
+    "tools_match": "all",
+    "forbid_tools": ["ops_brain_decide"],
+    "note": "the per-item loop reads the project brain before it designs: `ops_get` / `ops_ack` carry the item's brief as `brain`, and the observable step is the brief asked again by item or files (ops_brain_brief; opening a note or a search is accepted). No person made a call in this run, so nothing is recorded as a decision"
   }
 ]

@@ -140,6 +140,104 @@ BrainLink:
     - direction
     - note
   additionalProperties: false
+BrainDecision:
+  type: object
+  properties:
+    question:
+      anyOf:
+        - type: string
+        - type: "null"
+      description: What needed deciding, as it was asked. Null when nobody recorded it.
+    chosen:
+      type: string
+      description: What was chosen, in one line.
+    detail:
+      anyOf:
+        - type: string
+        - type: "null"
+      description: The chosen option's own description, or how the call was elaborated.
+    rejected:
+      type: array
+      items:
+        type: object
+        properties:
+          label:
+            type: string
+          why:
+            anyOf:
+              - type: string
+              - type: "null"
+            description: Why it was turned down, when that was said.
+        required:
+          - label
+          - why
+        additionalProperties: false
+      description: The alternatives that were turned down.
+    why:
+      anyOf:
+        - type: string
+        - type: "null"
+      description: The reason for the call. Null when nobody recorded one.
+    by:
+      anyOf:
+        - type: string
+        - type: "null"
+      description: Who made the call — an email, a name, or `autopilot`.
+    at:
+      type: number
+      description: When it was decided (epoch ms).
+    via:
+      type: string
+      enum:
+        - question
+        - plan
+        - agent
+        - person
+        - extracted
+      description: "How it was recorded: `question` — an answered `ops questions ask` question; `plan` — an approved trail plan; `agent` — an agent called `ops brain decide`; `person` — someone recorded it in the dashboard; `extracted` — read out of text sent in."
+  required:
+    - question
+    - chosen
+    - detail
+    - rejected
+    - why
+    - by
+    - at
+    - via
+  additionalProperties: false
+  description: A decision note's record — what needed deciding, what was chosen, over what, why, by whom. The one kind of knowledge the code cannot show.
+BrainDecisionSummary:
+  type: object
+  properties:
+    chosen:
+      type: string
+      description: What was chosen, in one line.
+    rejected:
+      type: array
+      items:
+        type: string
+      description: What was turned down, by label.
+    why:
+      anyOf:
+        - type: string
+        - type: "null"
+      description: The reason for the call. Null when nobody recorded one.
+    by:
+      anyOf:
+        - type: string
+        - type: "null"
+      description: Who made the call.
+    at:
+      type: number
+      description: When it was decided (epoch ms).
+  required:
+    - chosen
+    - rejected
+    - why
+    - by
+    - at
+  additionalProperties: false
+  description: A decision's record at a glance. `ops brain get <slug>` returns the full one (the question, each alternative's reason).
 BrainNote:
   allOf:
     - $ref: "#/BrainNoteSummary"
@@ -201,6 +299,42 @@ BrainNote:
           items:
             $ref: "#/BrainLink"
           description: Outgoing links and backlinks.
+        decision:
+          anyOf:
+            - $ref: "#/BrainDecision"
+            - type: "null"
+          description: A decision note's record. Null on every other type, and on a decision written before records existed.
+        decides:
+          anyOf:
+            - type: object
+              properties:
+                slug:
+                  type: string
+                type:
+                  $ref: "#/BrainNoteType"
+                title:
+                  type: string
+              required:
+                - slug
+                - type
+                - title
+              additionalProperties: false
+            - type: "null"
+          description: What the decision was made on — the item (`item/42`) or trail (`trail/t-3`) it is tied to. Null when it is tied to no work.
+        supersededBy:
+          anyOf:
+            - type: object
+              properties:
+                slug:
+                  type: string
+                title:
+                  type: string
+              required:
+                - slug
+                - title
+              additionalProperties: false
+            - type: "null"
+          description: The note that replaced this one. Read that one instead — this is history.
       required:
         - body
         - aliases
@@ -213,7 +347,10 @@ BrainNote:
         - origin
         - ref
         - links
-  description: One note with its facts, its history and every link in and out.
+        - decision
+        - decides
+        - supersededBy
+  description: One note with its facts, its history, a decision's record and every link in and out.
 SearchBrainNotesResponse:
   type: object
   properties:
@@ -229,9 +366,19 @@ SearchBrainNotesResponse:
               degree:
                 type: number
                 description: How many links the note has.
+              snippet:
+                type: string
+                description: The line that matched (with no query, the note's first line), at most 200 characters.
+              decision:
+                anyOf:
+                  - $ref: "#/BrainDecisionSummary"
+                  - type: "null"
+                description: On a decision note, what was chosen, over what and why. Null on every other type.
             required:
               - score
               - degree
+              - snippet
+              - decision
     terms:
       type: array
       items:
@@ -336,6 +483,237 @@ BrainCoverage:
   required: [topic, score, byType, notes, gaps, next]
   additionalProperties: false
   description: Response for `GET /api/admin/brain/coverage`.
+BrainBriefNote:
+  type: object
+  properties:
+    slug:
+      type: string
+      description: Read the note in full with `ops brain get <slug>`.
+    type:
+      type: string
+      enum:
+        - concept
+        - decision
+        - convention
+        - pitfall
+        - fact
+      description: The kind of knowledge. A brief never carries an entity note (an item, a file, a flag).
+    title:
+      type: string
+    summary:
+      type: string
+      description: One line an agent can act on.
+    decision:
+      anyOf:
+        - $ref: "#/BrainDecisionSummary"
+        - type: "null"
+      description: On a decision note, what was chosen, over what and why. Null on every other type.
+    because:
+      type: string
+      description: "Why it is in the brief, in words: `linked to apps/web/retry.ts`, `same topic: checkout`, `matches: retry, capture`."
+    tags:
+      type: array
+      items:
+        type: string
+    updatedAt:
+      type: string
+      format: date-time
+  required:
+    - slug
+    - type
+    - title
+    - summary
+    - decision
+    - because
+    - tags
+    - updatedAt
+  additionalProperties: false
+  description: One note worth reading before the work starts — a decision, a pitfall, a convention, a concept or a fact — with why it was picked.
+BrainBrief:
+  type: object
+  properties:
+    for:
+      type: object
+      properties:
+        item:
+          anyOf:
+            - type: string
+            - type: "null"
+          description: The item (`42`) or trail (`T-3`) the brief was built around.
+        task:
+          anyOf:
+            - type: string
+            - type: "null"
+        paths:
+          type: array
+          items:
+            type: string
+          description: The paths asked about, normalised. A directory ends in `/`.
+      required:
+        - item
+        - task
+        - paths
+      additionalProperties: false
+      description: What the brief was asked for.
+    notes:
+      type: array
+      items:
+        $ref: "#/BrainBriefNote"
+      description: Best first — linked through the graph, then sharing a project tag with the item, then matching the words. Empty when the project's memory is off.
+  required:
+    - for
+    - notes
+  additionalProperties: false
+  description: Response for `GET /api/admin/brain/brief`.
+RecordBrainDecisionRequest:
+  type: object
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 160
+      description: "The decision in one line, e.g. `Capture retries stop at 3`. It names the note: the same title again updates that decision instead of adding a second one."
+    chosen:
+      type: string
+      maxLength: 200
+      description: What was chosen. Defaults to the title.
+    question:
+      type: string
+      maxLength: 500
+      description: What needed deciding, e.g. `How many times should capture retry?`.
+    why:
+      type: string
+      maxLength: 500
+      description: The reason for the call, in the decider's words. A decision without one is flagged for a person to fill in.
+    rejected:
+      type: array
+      maxItems: 12
+      items:
+        anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: object
+            properties:
+              label:
+                type: string
+                minLength: 1
+                maxLength: 200
+              why:
+                anyOf:
+                  - type: string
+                    maxLength: 500
+                  - type: "null"
+            required:
+              - label
+            additionalProperties: false
+      description: "The alternatives turned down — each a label (`No retry`) or `{\"label\": \"Retry until success\", \"why\": \"double charges\"}`."
+    by:
+      type: string
+      maxLength: 200
+      description: Who made the call — an email or a name. Defaults to the caller. When a person decided in your session, name the person.
+    item:
+      anyOf:
+        - type: string
+          minLength: 1
+          maxLength: 60
+        - type: integer
+          minimum: 1
+      description: The ops item it was made on — its number (`42`) or id. Ties the decision to that item, and makes it count as the item's record.
+    trail:
+      type: string
+      minLength: 1
+      maxLength: 60
+      description: The trail it was made on, e.g. `T-3`.
+    about:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+        minLength: 1
+        maxLength: 300
+      description: "What it concerns, so the decision is handed to whoever touches those next: `flag/checkout`, a repo path (`apps/web/src/retry.ts`), `#42`, or a concept by name (`Idempotency key`)."
+    supersedes:
+      type: array
+      maxItems: 10
+      items:
+        type: string
+        minLength: 1
+        maxLength: 200
+      description: Slugs or titles of earlier decisions this one replaces. They are kept as history and marked superseded.
+    tags:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+        minLength: 1
+        maxLength: 60
+      description: The project's own tags (see `tags list`). Any tag the project does not have comes back in `dropped.tags`.
+    as_of:
+      type: string
+      pattern: '^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$'
+      description: When it was decided, as an ISO date (`2026-12-25`) or date-time. Defaults to now.
+    slug:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: Update THIS existing decision in place rather than the one the title names. Fields left out keep their value, so adding a reason takes only `slug`, `title` and `why`.
+  required:
+    - title
+  additionalProperties: false
+  description: Body for `POST /api/admin/brain/decide`. Only `title` is required. An empty string on `question`, `why` or `by` clears it on an update.
+RecordBrainDecisionResponse:
+  type: object
+  properties:
+    slug:
+      type: string
+      description: The decision note's slug.
+    title:
+      type: string
+    status:
+      $ref: "#/BrainNoteStatus"
+    action:
+      type: string
+      enum:
+        - created
+        - updated
+        - unchanged
+      description: "`unchanged` — the note already said exactly this, or a stronger record (a person's) stands in its way; `decision` is then the one that stands, not the one sent."
+    decision:
+      $ref: "#/BrainDecision"
+    superseded:
+      type: array
+      items:
+        type: string
+      description: Slugs of the decisions this call marked superseded.
+    dropped:
+      type: object
+      properties:
+        tags:
+          type: array
+          items:
+            type: string
+          description: Tags the project does not have.
+        links:
+          type: array
+          items:
+            type: string
+          description: "References that name nothing, with the reason: `item 99 (not found)`, `flag/nope (not found)`."
+      required:
+        - tags
+        - links
+      additionalProperties: false
+      description: What was sent and not kept.
+  required:
+    - slug
+    - title
+    - status
+    - action
+    - decision
+    - superseded
+    - dropped
+  additionalProperties: false
+  description: Response for `POST /api/admin/brain/decide` — the decision note and its record after the call.
 BrainStatus:
   type: object
   properties:
@@ -503,7 +881,7 @@ IngestBrainNote:
       type: string
       minLength: 1
       maxLength: 20000
-      description: "Markdown. Optional markup: `type:: pitfall`, `summary:: one line`, `tags:: a, b` (the project's own tags), `key:: value` facts, typed links (`depends_on:: [[Billing]]`), `[[Other note]]`, `@gate:key`, `#42`, backticked repo paths."
+      description: "Markdown. Optional markup: `type:: pitfall`, `summary:: one line`, `tags:: a, b` (the project's own tags), `key:: value` facts, typed links (`depends_on:: [[Billing]]`), `[[Other note]]`, `@gate:key`, `#42`, backticked repo paths. Under `type:: decision`: `chosen::`, `question::`, `why::`, `by::` and one `rejected:: <label> — <why>` line per alternative."
     title:
       type: string
       maxLength: 200

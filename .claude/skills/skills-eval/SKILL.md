@@ -165,8 +165,9 @@ or clobbers your real `~/.config/shipeasy` prod session.
   case can require a `*_list` dedup check AND one-of several terminal actions.
 - **`expect_state`** / **`expect_no_duplicate`** query the admin API after the run —
   the authoritative "did it actually get created / not duplicated" outcome check.
-  Types: `events`, `metrics`, `experiments`, `flags`, `killswitches`, `alerts`, `ops`
-  (matched by name/title substring). `setup` can only pre-create `flags` + `events`.
+  Types: `events`, `metrics`, `experiments`, `flags`, `killswitches`, `alerts`, `ops`,
+  `brain` (project-brain notes) — matched by name/title substring. `setup` can only
+  pre-create `flags` + `events`.
 - Prompts are capped at 140 chars (a `cases.test.ts` guard) — write them like a human speaks.
 
 ## Common recipes

@@ -3,10 +3,10 @@
     operationId: getBrainStatus
     summary: Brain status and seeding guide
     description: |-
-      What the project brain holds — notes per type, links, candidates, held
-      claims, orphans, the intake queue — and `guide`, the playbook for seeding
-      or extending it. Call it first when asked to set up, seed or grow the
-      brain, and again when done to report what changed.
+      Call this first when asked to set up, seed or grow the project brain, and
+      again when done to report what changed. Returns what the brain holds —
+      notes per type, links, candidates, held claims, the intake queue — and
+      `guide`, the playbook for seeding it from the repo.
 
       **Use case:** "Set up our brain" — read the status, follow `guide`
       (read the repo's own knowledge, write notes with `ops brain ingest`), then
@@ -42,14 +42,25 @@
     operationId: searchBrainNotes
     summary: Search the project brain
     description: |-
-      Search the project's knowledge graph — conventions, pitfalls, decisions,
-      concepts and facts, plus a note for every item, trail, flag, metric, PR
-      and file they link. Title and slug hits rank over body hits, and a
-      well-linked note over a lonely one. No `q` returns the most recently
-      updated notes. Read one in full with `ops brain get <slug>`.
+      Call this when you need what the team knows about a topic: "what did we
+      decide about X", "why is it done this way". Returns conventions, pitfalls,
+      decisions (chosen, rejected, why), concepts and facts, each with the line
+      that matched. Starting work? Read `ops brain brief` first.
 
-      **Use case:** Before designing a change to checkout, an agent asks what
-      the team knows: `ops brain search "checkout retry"`.
+      It searches titles, slugs, tags, summaries, bodies and current fact
+      values, across the knowledge notes and the note every item, trail, flag,
+      metric, PR and file has. A title, slug or tag hit ranks over a body hit,
+      knowledge over the entity notes it hangs on, and a well-linked note over
+      a lonely one. No `q` returns the most recently updated notes. A decision
+      row carries `decision` (chosen, rejected, why, by); read any note in full
+      with `ops brain get <slug>`.
+
+      A `stub` (a name something links to, nothing written yet) and a `merged`
+      note are left out unless `status` asks for them. An empty answer is
+      recorded as a gap the team sees, so search for what you actually need.
+
+      **Use case:** "What did we decide about checkout retries?" →
+      `ops brain search "checkout retry" --type decision`.
     tags:
       - Brain
     parameters:
@@ -76,6 +87,27 @@
           type: integer
           minimum: 1
           maximum: 100
+      - name: status
+        in: query
+        required: false
+        description: "Only notes in this status, or `all` for every status. By default `stub` and `merged` notes are left out: neither is an answer."
+        schema:
+          type: string
+          enum:
+            - stub
+            - candidate
+            - active
+            - superseded
+            - merged
+            - all
+      - name: item
+        in: query
+        required: false
+        description: The ops item you are working (`42`), so the team can see which work the search was for.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
     responses:
       "200":
         description: Matching notes
@@ -105,9 +137,15 @@
     operationId: getBrainNote
     summary: Read one brain note
     description: |-
-      One note in full: body, current facts and their history, held claims,
-      every source that asserted it, and every link in and out (a backlink
-      reads by its inverse relation — `touched_by`, `superseded_by`).
+      Call this to open a note a brief, a search or a `[[slug]]` line in your
+      prompt named, before you act on its headline. Returns it in full: body,
+      current facts and their history, a decision's record (what was chosen,
+      each alternative and why) and every link in and out.
+
+      Also: held claims, every source that asserted it, `decides` (the item or
+      trail a decision was made on) and `supersededBy` (a later note replaced
+      this one — read that instead). A backlink reads by its inverse relation
+      (`touched_by`, `superseded_by`).
 
       **Use case:** `ops brain get flag/checkout` shows every item, trail,
       decision and pitfall that mentions the flag.
@@ -125,6 +163,14 @@
           maxLength: 300
         x-mcp:
           required: true
+      - name: item
+        in: query
+        required: false
+        description: The ops item you are working (`42`), so the team can see which work the note was read for.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
     responses:
       "200":
         description: The note
@@ -157,14 +203,16 @@
     operationId: getBrainCoverage
     summary: Check how complete the brain is on a topic
     description: |-
-      What the brain knows about a topic, and what it is missing, as a ranked
-      worklist. It takes the notes matching `topic` (or `slug` and its
-      neighbours), then checks them for gaps: subjects other notes link to that
-      nobody wrote, thin notes, notes with no summary, notes that name code but
-      are not grounded in it, anchors whose code changed, held claims, live
+      Call this when asked whether the brain is complete on a topic, or to
+      fill its gaps. Returns the notes in scope, a 0-100 `score`, and `gaps`
+      worst first; `next` is the worklist of what to write.
+
+      It takes the notes matching `topic` (or `slug` and its neighbours), then
+      checks them for gaps: subjects other notes link to that nobody wrote,
+      thin notes, notes with no summary, notes that name code but are not
+      grounded in it, anchors whose code changed, held claims, live
       contradictions, notes untouched for six months, and the kinds of
-      knowledge still missing (no pitfall, no decision…). `score` is 0-100.
-      `next` is what to write, worst first.
+      knowledge still missing (no pitfall, no decision…).
 
       **Use case:** a system keeps the brain complete on what matters. It reads
       `ops brain coverage --topic checkout`, ingests notes that answer `next`,
@@ -227,9 +275,10 @@
     operationId: getBrainGraph
     summary: Read a neighbourhood of the brain
     description: |-
-      The notes within `depth` hops of `slug` (links followed both ways) and the
-      edges between them — or, without a slug, the most recently updated notes
-      and their edges.
+      Call this to see everything around one note — the work, files, flags
+      and knowledge it connects. Returns the notes within `depth` hops of
+      `slug` (links followed both ways) and the edges between them — or,
+      without a slug, the most recently updated notes and their edges.
 
       **Use case:** Everything two hops from `item/42`: its files, the flags it
       mentions, and the pitfalls other work left on them.
@@ -331,14 +380,18 @@
 /api/admin/brain/ingest:
   post:
     operationId: ingestBrain
-    summary: Teach the brain
+    summary: Teach the brain what the work taught
     description: |-
-      Send knowledge in — one to twenty notes. Each is reconciled into the note
-      its title lands on rather than added beside it: the later claim wins
-      within the same source strength, a weaker source never overwrites a
-      stronger one (a person > verified code > a merged PR > a ticket > text
-      sent in), every rewrite keeps a revision, and the same text twice changes
-      nothing.
+      Call this before you close out work that taught something a later run
+      needs — a pitfall, a convention, how a component fits, where the code
+      lives — and when seeding the brain from the repo. Sends one to twenty
+      notes. For a call between alternatives, use `ops brain decide`.
+
+      Each note is reconciled into the note its title lands on rather than
+      added beside it: the later claim wins within the same source strength, a
+      weaker source never overwrites a stronger one (a person > verified code >
+      a merged PR > a ticket > text sent in), every rewrite keeps a revision,
+      and the same text twice changes nothing.
 
       By default shipeasy's model extracts and verifies the text (billed to the
       project's Jarvis credits). When you already wrote each note in its final
@@ -351,6 +404,12 @@
       changes. Tag a note with the project's own tags: `tags:: checkout, ios`
       (see `tags list`). Only tags the project already has are kept; any other
       comes back in `dropped`. Lessons, not logs: one subject per note.
+
+      A decision can be written in the markup too: under `type:: decision`, the
+      lines `chosen::`, `question::`, `why::` and `by::` and one
+      `rejected:: <label> — <why>` line per alternative turned down fill the
+      note's decision record (`decided_by:: <name>` reads as `by`). One
+      decision made right now is simpler as `ops brain decide`.
 
       **Use case:** Seeding: read README / CLAUDE.md / design docs, then send
       `{notes: [{text: "# Retries are capped\ntype:: convention\n…", extract: false, source: "seed:claude", evidence: [{path: "src/retry.ts", snippet: "export const MAX_RETRIES = 3;"}]}]}`.
@@ -375,6 +434,13 @@
                     evidence:
                       - path: apps/web/src/checkout/retry.ts
                         snippet: "export const MAX_RETRIES = 3;"
+            decision:
+              summary: A decision, written in the markup
+              value:
+                notes:
+                  - text: "# Capture retries stop at 3\ntype:: decision\nquestion:: How many times should capture retry?\nchosen:: Retry 3 times with backoff\nrejected:: Retry until success — double charges\nrejected:: No retry\nwhy:: A fourth retry lands after the idempotency key expires\nby:: ada@example.com"
+                    extract: false
+                    source: seed:claude
             postmortem:
               summary: Prose for the model to extract
               value:
@@ -403,3 +469,239 @@
       - VALIDATION
     x-cli:
       name: ingest
+/api/admin/brain/brief:
+  get:
+    operationId: getBrainBrief
+    summary: Read the brief before you change something
+    description: |-
+      Call this BEFORE you design or change anything in an area: what did the
+      team already decide, what breaks here. Returns the few decisions, pitfalls
+      and conventions tied to an item (`item`), the files you will touch
+      (`paths`) or the task in words (`task`), and why each is there.
+
+      Pass at least one of `item`, `task` and `paths`; together they narrow the
+      brief. Notes come best first: linked to the work through the graph (the
+      item's neighbourhood, whatever links to those files), then sharing a
+      project tag with the item, then matching the words. A decision carries
+      what was chosen, over what and why. Follow what the brief says, or say
+      why not; open a note with `ops brain get <slug>` when its line is not
+      enough. Only active knowledge is returned, and never the answers to the
+      item's own questions (the item already carries those). `ops get` and
+      `ops ack` carry the same brief for their item as `brain`.
+
+      **Use cases**
+
+      - **Picking up an item** — `ops brain brief --item 42`.
+      - **Before editing code** — `ops brain brief --paths apps/web/src/checkout/retry.ts,apps/web/src/billing`.
+      - **Before designing** — `ops brain brief --task "retry failed card captures"`.
+    tags:
+      - Brain
+    parameters:
+      - $ref: ../components/parameters.yaml#/ProjectId
+      - name: item
+        in: query
+        required: false
+        description: "The work the brief is for: an ops item (`42`, or its id) or a trail (`T-12`)."
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      - name: task
+        in: query
+        required: false
+        description: What you are about to do, in words, e.g. `retry failed card captures`.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 500
+      - name: paths
+        in: query
+        required: false
+        description: Repo paths you are about to touch, comma-separated — files, or a directory for everything under it (up to 10).
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      - name: limit
+        in: query
+        required: false
+        description: Maximum notes (1-12). Defaults to 6.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 12
+    responses:
+      "200":
+        description: The brief
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/brain.yaml#/BrainBrief
+            example:
+              for:
+                item: "42"
+                task: null
+                paths: []
+              notes:
+                - slug: capture-retries-stop-at-3
+                  type: decision
+                  title: Capture retries stop at 3
+                  summary: Chose Retry 3 times with backoff over Retry until success, No retry
+                  decision:
+                    chosen: Retry 3 times with backoff
+                    rejected:
+                      - Retry until success
+                      - No retry
+                    why: A fourth retry lands after the idempotency key expires
+                    by: ada@example.com
+                    at: 1798156800000
+                  because: linked to apps/web/src/checkout/retry.ts
+                  tags:
+                    - checkout
+                  updatedAt: 2026-12-25T00:00:00.000Z
+      "400":
+        $ref: ../components/responses.yaml#/BadRequest
+      "401":
+        $ref: ../components/responses.yaml#/Unauthorized
+      "403":
+        $ref: ../components/responses.yaml#/Forbidden
+      "404":
+        $ref: ../components/responses.yaml#/NotFound
+      "422":
+        $ref: ../components/responses.yaml#/UnprocessableEntity
+    x-error-codes:
+      - BAD_REQUEST
+      - UNAUTHORIZED
+      - FORBIDDEN
+      - NOT_FOUND
+      - VALIDATION
+    x-cli:
+      name: brief
+/api/admin/brain/decide:
+  post:
+    operationId: recordBrainDecision
+    summary: Record a decision the moment it is made
+    description: |-
+      Call this the moment a person makes a call between alternatives in your
+      session, including their answer to a question you asked them: what was
+      chosen, over what, and why. Not for an answered `ops questions ask`
+      question (it records itself), a routing answer or "no preference".
+
+      A decision is the one thing the code cannot show: what was turned down,
+      and why. Record it once and every later run that touches the same item,
+      files or topic is handed it in its brief instead of re-opening the
+      question. Give `title` (the decision in one line), `chosen`, the
+      `rejected` alternatives with the reason each lost, `why`, and `by` when a
+      person decided. Tie it to the work with `item` or `trail`, and to what it
+      concerns with `about` (a flag, a repo path, a concept).
+
+      The same `title` again updates that decision instead of adding a second
+      one, and `slug` names an existing decision to update in place; either way
+      a field left out keeps its value, so adding a reason later is one small
+      call. `supersedes` marks the earlier decisions this one replaces. An
+      agent's record never overwrites what a person recorded in the dashboard:
+      the answer is then `unchanged`, with the record that stands.
+
+      **Use case:** the user says "cap capture retries at 3, a fourth lands
+      after the idempotency key expires" →
+      `ops brain decide "Capture retries stop at 3" --chosen "Retry 3 times with backoff" --rejected "Retry until success" --rejected "No retry" --why "A fourth retry lands after the idempotency key expires" --item 42`.
+    tags:
+      - Brain
+    parameters:
+      - $ref: ../components/parameters.yaml#/ProjectId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/brain.yaml#/RecordBrainDecisionRequest
+          examples:
+            decision:
+              summary: A call a person made in the session, tied to the item
+              value:
+                title: Capture retries stop at 3
+                question: How many times should capture retry?
+                chosen: Retry 3 times with backoff
+                rejected:
+                  - label: Retry until success
+                    why: double charges
+                  - No retry
+                why: A fourth retry lands after the idempotency key expires
+                by: ada@example.com
+                item: "42"
+                about:
+                  - apps/web/src/checkout/retry.ts
+                  - Idempotency key
+            reason:
+              summary: Add the reason to a decision recorded earlier
+              value:
+                title: Capture retries stop at 3
+                why: A fourth retry lands after the idempotency key expires
+    responses:
+      "200":
+        description: The decision note and its record
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/brain.yaml#/RecordBrainDecisionResponse
+            example:
+              slug: capture-retries-stop-at-3
+              title: Capture retries stop at 3
+              status: active
+              action: created
+              decision:
+                question: How many times should capture retry?
+                chosen: Retry 3 times with backoff
+                detail: null
+                rejected:
+                  - label: Retry until success
+                    why: double charges
+                  - label: No retry
+                    why: null
+                why: A fourth retry lands after the idempotency key expires
+                by: ada@example.com
+                at: 1798156800000
+                via: agent
+              superseded: []
+              dropped:
+                tags: []
+                links: []
+      "400":
+        $ref: ../components/responses.yaml#/BadRequest
+      "401":
+        $ref: ../components/responses.yaml#/Unauthorized
+      "403":
+        $ref: ../components/responses.yaml#/Forbidden
+      "404":
+        $ref: ../components/responses.yaml#/NotFound
+      "409":
+        $ref: ../components/responses.yaml#/Conflict
+      "422":
+        $ref: ../components/responses.yaml#/UnprocessableEntity
+    x-error-codes:
+      - BAD_REQUEST
+      - UNAUTHORIZED
+      - FORBIDDEN
+      - NOT_FOUND
+      - ALREADY_EXISTS
+      - VALIDATION
+    x-cli:
+      name: decide
+      positional:
+        - title
+      help: |-
+        Record a call the moment a person makes it — what was chosen, over what, and why:
+
+          shipeasy ops brain decide "Capture retries stop at 3" \
+            --chosen "Retry 3 times with backoff" \
+            --rejected "Retry until success" --rejected "No retry" \
+            --why "A fourth retry lands after the idempotency key expires" \
+            --by ada@example.com --item 42 --about apps/web/src/checkout/retry.ts
+
+        An alternative with its own reason is a JSON object:
+          --rejected '{"label":"Retry until success","why":"double charges"}'
+
+        The same title again updates that decision, and fields left out keep their value:
+          shipeasy ops brain decide "Capture retries stop at 3" --why "…"
+
+        Not for an answered `ops questions ask` question — that records itself.

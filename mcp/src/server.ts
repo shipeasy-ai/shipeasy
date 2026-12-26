@@ -33,6 +33,7 @@ import {
   verifyToken,
 } from "./tools/list-guard.js";
 import { PACKAGE_VERSION } from "./util/version.js";
+import { MCP_INSTRUCTIONS } from "./instructions.js";
 
 const SERVER_NAME = "shipeasy";
 const SERVER_VERSION = PACKAGE_VERSION;
@@ -47,6 +48,8 @@ export async function startStdioServer(): Promise<void> {
         resources: { subscribe: false, listChanged: false },
         logging: {},
       },
+      // Read by the client on `initialize`: reads vs writes, and the brain habits.
+      instructions: MCP_INSTRUCTIONS,
     },
   );
 

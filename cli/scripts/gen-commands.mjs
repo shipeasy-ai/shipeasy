@@ -3,8 +3,13 @@
 //   • structure  ← the tag `parent` chain (Flags<Release → `release flags`)
 //   • group help ← the tag `description`; group aliases ← tag x-cli.aliases
 //   • verb(s)    ← operation x-cli.name (or x-cli.commands[] for synthetic verbs)
-//   • args       ← x-cli.positional (path or body fields) → positional arguments
-//   • flags      ← remaining body properties + query params (alias ← property x-cli.alias)
+//   • args       ← x-cli.positional (path, body OR query fields) → positional arguments;
+//                  `<name>` when the call needs it, `[name]` for an optional query param
+//   • flags      ← remaining body properties + query params (alias ← property x-cli.alias);
+//                  an array flag is repeatable (`--rejected A --rejected B`)
+//   • long help  ← x-cli.help (single verb) or x-cli.commands[].help, after --help's options
+//   • read/write ← the HTTP method (GET reads), or x-cli.readOnly: true on a POST that
+//                  only reads — a write needs a bound project
 //   • action     ← calls the generated sdk fn (operationId) via @shipeasy/openapi/client
 //
 // Run via `pnpm gen:cli`. Never hand-edit the output. Custom/fs commands live
@@ -13,7 +18,8 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
-import { makeCoercer } from "./coerce.mjs";
+import { makeCoercer, REPEATABLE } from "./coerce.mjs";
+import { resolvePositional, isReadOperation } from "./op-shape.mjs";
 
 const require = createRequire(import.meta.url);
 const specPath = require.resolve("@shipeasy/openapi/openapi.yaml");
@@ -145,7 +151,7 @@ for (const [path, item] of Object.entries(spec.paths)) {
 
     const positional = xcli.positional ?? [];
     // synthetic verbs share one endpoint; default to single command
-    const verbs = xcli.commands ?? [{ name: xcli.name, summary: op.summary, preset: {} }];
+    const verbs = xcli.commands ?? [{ name: xcli.name, summary: op.summary, preset: {}, help: xcli.help }];
 
     for (const v of verbs) {
       const vPreset = v.preset ?? {};
@@ -161,6 +167,10 @@ for (const [path, item] of Object.entries(spec.paths)) {
         summary: firstLine(v.summary || op.summary),
         description: firstLine(op.description),
         operationId: op.operationId,
+        mutates: !isReadOperation(method, xcli),
+        // A request body the spec declares but that isn't a flag-able object →
+        // one `--data <json>` flag. An op with NO body gets no such flag.
+        opaqueBody: !!bodySchema,
         positional,
         pathParams,
         queryParams,
@@ -188,7 +198,7 @@ lines.push("// The full CLI command tree, projected from the spec's tags + x-cli
 lines.push("// the generated sdk fns. Regenerate with `pnpm gen:cli`.");
 lines.push('import type { Command } from "commander";');
 lines.push('import * as api from "@shipeasy/openapi/client";');
-lines.push('import { type GenCtx, defineGroup, num, bool, str, strOrNull, list, json, clean } from "../commands/_gen-runtime.js";');
+lines.push('import { type GenCtx, defineGroup, num, bool, str, strOrNull, scalar, list, items, collect, json, clean } from "../commands/_gen-runtime.js";');
 lines.push("");
 lines.push("export function registerGeneratedCommands(program: Command, ctx: GenCtx): void {");
 
@@ -221,14 +231,14 @@ const emittedContainers = new Set();
 for (const grp of sortedGroups) {
   for (const cmd of grp.commands) {
     const gv = groupVar(grp.segs);
-    const mutates = !cmd.operationId.startsWith("list") && !cmd.operationId.startsWith("get") ? "true" : "false";
-    // positional args (in declared order); resolve source path vs body
+    const mutates = cmd.mutates ? "true" : "false";
+    // positional args (in declared order); each resolves to the path, the body
+    // or the query — generation fails on one that would be sent nowhere.
+    const where = `${cmd.operationId} (${[...grp.segs, cmd.verb].join(" ")})`;
     const posInfo = cmd.positional.map((name) => {
-      const pp = cmd.pathParams.find((p) => p.name === name);
-      const isPath = !!pp;
-      const bp = cmd.bodyProps?.find((p) => p.name === name);
-      const desc = isPath ? pp.description || deref(pp.schema)?.description : deref(bp?.schema)?.description;
-      return { name, src: isPath ? "path" : "body", desc: firstLine(desc) };
+      const r = resolvePositional(name, cmd, where);
+      const desc = r.description || deref(r.schema)?.description;
+      return { name, src: r.src, required: r.required, coerce: r.src === "query" ? coercer(r.schema) : null, desc: firstLine(desc) };
     });
     const presetKeys = new Set(Object.keys(cmd.preset));
     const positionalSet = new Set(cmd.positional);
@@ -236,6 +246,8 @@ for (const grp of sortedGroups) {
     // option flags: query params + body props not positional/preset/hidden
     const opts = [];
     for (const qp of cmd.queryParams) {
+      // A query param taken as a positional is the argument, not also a flag.
+      if (positionalSet.has(qp.name)) continue;
       // `x-cli.default` replaces the param's HTTP default for the CLI (e.g.
       // `ops list` lists `open` items unless `--status all` is passed).
       opts.push({ field: qp.name, loc: "query", flag: kebab(qp.name), key: camel(qp.name), coerce: coercer(qp.schema), desc: firstLine(qp.schema?.description || qp.description), default: qp["x-cli"]?.default });
@@ -247,7 +259,7 @@ for (const grp of sortedGroups) {
         const alias = bp.schema?.["x-cli"]?.alias;
         opts.push({ field: bp.name, loc: "body", flag: kebab(alias || bp.name), key: camel(alias || bp.name), coerce: coercer(bp.schema), desc: firstLine(bp.schema?.description) });
       }
-    } else {
+    } else if (cmd.opaqueBody) {
       // opaque body → single --data <json>
       opts.push({ field: "__rawBody", loc: "rawbody", flag: "data", key: "data", coerce: "json", desc: "Request body as a JSON object." });
     }
@@ -259,8 +271,15 @@ for (const grp of sortedGroups) {
     const pathPos = posInfo.filter((p) => p.src === "path");
     if (pathPos.length) callParts.push(`path: { ${pathPos.map((p) => `${q(p.name).replace(/"/g, "")}: ${camel(p.name)}`).join(", ")} }`);
     // query object
+    const queryPos = posInfo.filter((p) => p.src === "query");
     const qOpts = opts.filter((o) => o.loc === "query");
-    if (qOpts.length) callParts.push(`query: clean({ ${qOpts.map((o) => `${o.field}: ${o.coerce}(opts.${o.key})`).join(", ")} })`);
+    if (queryPos.length || qOpts.length) {
+      const queryFields = [
+        ...queryPos.map((p) => `${p.name}: ${p.coerce}(${camel(p.name)})`),
+        ...qOpts.map((o) => `${o.field}: ${o.coerce}(opts.${o.key})`),
+      ];
+      callParts.push(`query: clean({ ${queryFields.join(", ")} })`);
+    }
     // body object
     const bodyPos = posInfo.filter((p) => p.src === "body");
     const bOpts = opts.filter((o) => o.loc === "body");
@@ -307,8 +326,13 @@ for (const grp of sortedGroups) {
       lines.push(`  ${parentVar2}.command(${q(name)})`);
       if (cmd.summary) lines.push(`    .description(${q(cmd.summary)})`);
       if (cmd.aliases.length) lines.push(`    .aliases(${JSON.stringify(cmd.aliases)})`);
-      for (const p of posInfo) lines.push(`    .argument(${q("<" + p.name + ">")}, ${q(p.desc)})`);
-      for (const o of opts) lines.push(`    .option(${q("--" + o.flag + " <value>")}, ${q(o.desc)}${o.default === undefined ? "" : `, ${q(String(o.default))}`})`);
+      for (const p of posInfo) lines.push(`    .argument(${q(p.required ? "<" + p.name + ">" : "[" + p.name + "]")}, ${q(p.desc)})`);
+      for (const o of opts) {
+        // An array flag keeps every occurrence (commander would keep the last).
+        const repeat = REPEATABLE.has(o.coerce) && o.default === undefined;
+        const desc = o.coerce === "items" ? `${o.desc}${o.desc ? " " : ""}(repeatable)` : o.desc;
+        lines.push(`    .option(${q("--" + o.flag + " <value>")}, ${q(desc)}${repeat ? ", collect" : ""}${o.default === undefined ? "" : `, ${q(String(o.default))}`})`);
+      }
       if (cmd.help) lines.push(`    .addHelpText("after", ${q("\n" + cmd.help + "\n")})`);
       lines.push(`    .action(async (${actionArgs}) => {`);
       lines.push(`      await ctx.run({ mutates: ${mutates}, invoke: (client) => ${call} });`);

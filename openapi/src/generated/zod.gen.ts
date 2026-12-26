@@ -2531,6 +2531,37 @@ export const zTrailDiscoveredSource = z.enum([
 ]);
 
 /**
+ * A decision's record at a glance. `ops brain get <slug>` returns the full one (the question, each alternative's reason).
+ */
+export const zBrainDecisionSummary = z.object({
+    chosen: z.string(),
+    rejected: z.array(z.string()),
+    why: z.string().nullable(),
+    by: z.string().nullable(),
+    at: z.number()
+});
+
+/**
+ * One note worth reading before the work starts — a decision, a pitfall, a convention, a concept or a fact — with why it was picked.
+ */
+export const zBrainBriefNote = z.object({
+    slug: z.string(),
+    type: z.enum([
+        'concept',
+        'decision',
+        'convention',
+        'pitfall',
+        'fact'
+    ]),
+    title: z.string(),
+    summary: z.string(),
+    decision: zBrainDecisionSummary.nullable(),
+    because: z.string(),
+    tags: z.array(z.string()),
+    updatedAt: z.iso.datetime()
+});
+
+/**
  * One queue item, any of the five types. Shared fields apply to all; `stepsToReproduce`/`actualResult`/`expectedResult` are bug-specific, `description`/`useCase` feature-specific. The auto-collected browser fields (page URL, user-agent, viewport) live under `context.browser` for bug/feature. `context` also carries the hydrated per-type payload for auto-filed `error`/`alert`/`measure_plan` tickets, `attachments` lists any uploaded files, and `related` gives deep links to the underlying resources.
  */
 export const zGetOpsItemResponse = z.object({
@@ -2575,7 +2606,8 @@ export const zGetOpsItemResponse = z.object({
     trail: zTrailSummary.nullish(),
     discoveredSource: zTrailDiscoveredSource.nullish(),
     createdAt: z.string(),
-    updatedAt: z.string().optional()
+    updatedAt: z.string().optional(),
+    brain: z.array(zBrainBriefNote)
 });
 
 /**
@@ -2726,7 +2758,7 @@ export const zAckOpsItemRequest = z.object({
 });
 
 /**
- * Response for `POST /api/admin/ops/{handle}/ack` — the opened run.
+ * Response for `POST /api/admin/ops/{handle}/ack` — the opened run, and the item's brain brief.
  */
 export const zAckOpsItemResponse = z.object({
     id: z.string(),
@@ -2736,7 +2768,8 @@ export const zAckOpsItemResponse = z.object({
     agent: z.string().nullable(),
     connectorName: z.string().nullable(),
     sessionId: z.string().nullable(),
-    startedAt: z.string()
+    startedAt: z.string(),
+    brain: z.array(zBrainBriefNote)
 });
 
 /**
@@ -3386,7 +3419,9 @@ export const zBrainNoteSummary = z.object({
 export const zSearchBrainNotesResponse = z.object({
     notes: z.array(zBrainNoteSummary.and(z.object({
         score: z.number(),
-        degree: z.number()
+        degree: z.number(),
+        snippet: z.string(),
+        decision: zBrainDecisionSummary.nullable()
     }))),
     terms: z.array(z.string())
 });
@@ -3424,7 +3459,30 @@ export const zBrainLink = z.object({
 });
 
 /**
- * One note with its facts, its history and every link in and out.
+ * A decision note's record — what needed deciding, what was chosen, over what, why, by whom. The one kind of knowledge the code cannot show.
+ */
+export const zBrainDecision = z.object({
+    question: z.string().nullable(),
+    chosen: z.string(),
+    detail: z.string().nullable(),
+    rejected: z.array(z.object({
+        label: z.string(),
+        why: z.string().nullable()
+    })),
+    why: z.string().nullable(),
+    by: z.string().nullable(),
+    at: z.number(),
+    via: z.enum([
+        'question',
+        'plan',
+        'agent',
+        'person',
+        'extracted'
+    ])
+});
+
+/**
+ * One note with its facts, its history, a decision's record and every link in and out.
  */
 export const zBrainNote = zBrainNoteSummary.and(z.object({
     body: z.string(),
@@ -3440,7 +3498,17 @@ export const zBrainNote = zBrainNoteSummary.and(z.object({
         type: z.string(),
         id: z.string()
     }).nullable(),
-    links: z.array(zBrainLink)
+    links: z.array(zBrainLink),
+    decision: zBrainDecision.nullable(),
+    decides: z.object({
+        slug: z.string(),
+        type: zBrainNoteType,
+        title: z.string()
+    }).nullable(),
+    supersededBy: z.object({
+        slug: z.string(),
+        title: z.string()
+    }).nullable()
 }));
 
 export const zBrainCoverageGap = z.object({
@@ -3570,6 +3638,63 @@ export const zIngestBrainResponse = z.object({
     extracted: z.boolean(),
     dropped: z.array(z.string()),
     pending: z.string().optional()
+});
+
+/**
+ * Response for `GET /api/admin/brain/brief`.
+ */
+export const zBrainBrief = z.object({
+    for: z.object({
+        item: z.string().nullable(),
+        task: z.string().nullable(),
+        paths: z.array(z.string())
+    }),
+    notes: z.array(zBrainBriefNote)
+});
+
+/**
+ * Body for `POST /api/admin/brain/decide`. Only `title` is required. An empty string on `question`, `why` or `by` clears it on an update.
+ */
+export const zRecordBrainDecisionRequest = z.object({
+    title: z.string().min(1).max(160),
+    chosen: z.string().max(200).optional(),
+    question: z.string().max(500).optional(),
+    why: z.string().max(500).optional(),
+    rejected: z.array(z.union([z.string().min(1).max(200), z.object({
+            label: z.string().min(1).max(200),
+            why: z.string().max(500).nullish()
+        })])).max(12).optional(),
+    by: z.string().max(200).optional(),
+    item: z.union([
+        z.string().min(1).max(60),
+        z.int().gte(1)
+    ]).optional(),
+    trail: z.string().min(1).max(60).optional(),
+    about: z.array(z.string().min(1).max(300)).max(20).optional(),
+    supersedes: z.array(z.string().min(1).max(200)).max(10).optional(),
+    tags: z.array(z.string().min(1).max(60)).max(20).optional(),
+    as_of: z.string().regex(/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/).optional(),
+    slug: z.string().min(1).max(200).optional()
+});
+
+/**
+ * Response for `POST /api/admin/brain/decide` — the decision note and its record after the call.
+ */
+export const zRecordBrainDecisionResponse = z.object({
+    slug: z.string(),
+    title: z.string(),
+    status: zBrainNoteStatus,
+    action: z.enum([
+        'created',
+        'updated',
+        'unchanged'
+    ]),
+    decision: zBrainDecision,
+    superseded: z.array(z.string()),
+    dropped: z.object({
+        tags: z.array(z.string()),
+        links: z.array(z.string())
+    })
 });
 
 /**
@@ -8722,7 +8847,16 @@ export const zSearchBrainNotesHeaders = z.object({
 export const zSearchBrainNotesQuery = z.object({
     q: z.string().min(1).max(500).optional(),
     type: zBrainNoteType.optional(),
-    limit: z.coerce.number().int().gte(1).lte(100).optional()
+    limit: z.coerce.number().int().gte(1).lte(100).optional(),
+    status: z.enum([
+        'stub',
+        'candidate',
+        'active',
+        'superseded',
+        'merged',
+        'all'
+    ]).optional(),
+    item: z.string().min(1).max(100).optional()
 });
 
 /**
@@ -8735,7 +8869,8 @@ export const zGetBrainNoteHeaders = z.object({
 });
 
 export const zGetBrainNoteQuery = z.object({
-    slug: z.string().min(1).max(300)
+    slug: z.string().min(1).max(300),
+    item: z.string().min(1).max(100).optional()
 });
 
 /**
@@ -8796,6 +8931,33 @@ export const zIngestBrainHeaders = z.object({
  * What happened to each note
  */
 export const zIngestBrainResponse2 = zIngestBrainResponse;
+
+export const zGetBrainBriefHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+export const zGetBrainBriefQuery = z.object({
+    item: z.string().min(1).max(100).optional(),
+    task: z.string().min(1).max(500).optional(),
+    paths: z.string().min(1).max(2000).optional(),
+    limit: z.coerce.number().int().gte(1).lte(12).optional()
+});
+
+/**
+ * The brief
+ */
+export const zGetBrainBriefResponse = zBrainBrief;
+
+export const zRecordBrainDecisionBody = zRecordBrainDecisionRequest;
+
+export const zRecordBrainDecisionHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+/**
+ * The decision note and its record
+ */
+export const zRecordBrainDecisionResponse2 = zRecordBrainDecisionResponse;
 
 export const zGetOpsTrailHeaders = z.object({
     'X-Project-Id': z.string().optional()

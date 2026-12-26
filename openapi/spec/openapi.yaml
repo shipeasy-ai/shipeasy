@@ -239,7 +239,9 @@ tags:
       a note, linked the moment anything mentions it) and from knowledge sent
       in, which is reconciled into what is already known: later and stronger
       sources rewrite weaker or older ones, and every rewrite keeps a revision.
-      Search it before you design; teach it what you learned.
+      Three habits: read the brief before you design or change something
+      (`brief`), record a decision the moment a person makes one (`decide`),
+      and teach it what the work taught before you close out (`ingest`).
   - name: Trails
     description: |-
       Trails: the unit of shipping, from intent through merge to release. A trail
@@ -619,6 +621,10 @@ paths:
     $ref: ./paths/brain.yaml#/~1api~1admin~1brain~1sources
   /api/admin/brain/ingest:
     $ref: ./paths/brain.yaml#/~1api~1admin~1brain~1ingest
+  /api/admin/brain/brief:
+    $ref: ./paths/brain.yaml#/~1api~1admin~1brain~1brief
+  /api/admin/brain/decide:
+    $ref: ./paths/brain.yaml#/~1api~1admin~1brain~1decide
   /api/admin/ops/{handle}/trail:
     $ref: ./paths/ops.yaml#/~1api~1admin~1ops~1{handle}~1trail
   /api/admin/ops/{handle}/trail/evals:

@@ -5,6 +5,7 @@ import type { CustomOp, CustomGroup } from "./types.js";
 export type { CustomOp, CustomGroup, CustomParam, CustomParamType } from "./types.js";
 export { CustomOpError, opId } from "./types.js";
 export { METRIC_GRAMMAR } from "./grammar.js";
+export { BRAIN_HEADING, brainBlock, brainHabitLines } from "./brain-words.js";
 
 /**
  * Every custom (non-spec) operation, in surface order. The CLI and MCP each

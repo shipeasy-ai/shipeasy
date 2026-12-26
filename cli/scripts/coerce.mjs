@@ -1,5 +1,5 @@
-// Pick the CLI coercion helper (`str`/`num`/`bool`/`list`/`json`) for a query param or
-// body-property schema. Extracted from gen-commands.mjs so it can be unit
+// Pick the CLI coercion helper (`str`/`strOrNull`/`num`/`bool`/`scalar`/`list`/`items`/
+// `json`) for a query param or body-property schema. Extracted from gen-commands.mjs so it can be unit
 // tested: a wrong pick here doesn't break the build, it breaks the flag at
 // runtime — `--type bug` once coerced through json() and died on JSON.parse.
 
@@ -30,6 +30,24 @@ export const isTokenList = (item) =>
     item.const !== undefined ||
     (typeof item.maxLength === "number" && item.maxLength <= 64));
 
+/**
+ * True for an array item a bare flag value can BE: a string, or a union with a
+ * string branch (`"Two" | { label, why }`). Such an array takes one item per
+ * flag occurrence (`--rejected Two --rejected Five`) — no JSON quoting for the
+ * common case — and still takes a JSON array or object for the rest.
+ */
+export const admitsString = (item, deref = (x) => x) => {
+  if (scalarType(item) === "string") return true;
+  const union = item.anyOf || item.oneOf;
+  return Array.isArray(union) && union.map(deref).some((b) => b && scalarType(b) === "string");
+};
+
+/** The kinds `scalarType` reports that are scalars on the wire (it echoes `object`/`array` too). */
+const PRIMITIVES = new Set(["string", "number", "boolean"]);
+
+/** Coercers whose flag may be repeated (commander collects the occurrences). */
+export const REPEATABLE = new Set(["list", "items"]);
+
 /** Build the coercer, bound to the spec-aware `$ref` resolver. */
 export const makeCoercer =
   (deref) =>
@@ -56,6 +74,11 @@ export const makeCoercer =
         // Only a genuinely mixed union (or one of objects/arrays) needs --data.
         const kinds = new Set(real.map(scalarType));
         if (kinds.size === 1 && !kinds.has(null)) s = { type: [...kinds][0] };
+        // Scalars of different kinds with a string among them (`"T-12" | 42`): a
+        // bare word is a legal value, so json() — which dies on `--item T-12` —
+        // is wrong. scalar() sends a JSON primitive when the value is one and the
+        // word itself otherwise.
+        else if (kinds.has("string") && [...kinds].every((k) => PRIMITIVES.has(k))) return "scalar";
         else return "json";
       }
     }
@@ -64,6 +87,7 @@ export const makeCoercer =
     if (t === "integer" || t === "number") return "num";
     if (t === "boolean") return "bool";
     if (t === "array" && isTokenList(deref(s.items) ?? {})) return "list";
+    if (t === "array" && admitsString(deref(s.items) ?? {}, deref)) return "items";
     if (t === "array" || t === "object") return "json";
     return nullable && t === "string" ? "strOrNull" : "str";
   };

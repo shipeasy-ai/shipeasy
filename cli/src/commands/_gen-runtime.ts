@@ -84,6 +84,15 @@ export const bool = (v: unknown): boolean | undefined => {
  */
 export const list = (v: unknown): unknown => {
   if (v === undefined) return undefined;
+  // A repeated flag (`--tags ios --tags checkout`) arrives as one entry per
+  // occurrence; each may itself be a comma list.
+  if (Array.isArray(v)) {
+    if (v.length === 1) return list(v[0]);
+    return v.flatMap((x) => {
+      const one = list(x);
+      return Array.isArray(one) ? one : one == null ? [] : [one];
+    });
+  }
   if (typeof v !== "string") return v;
   const s = v.trim();
   if (s.startsWith("[") || s === "null") return json(s);
@@ -91,6 +100,59 @@ export const list = (v: unknown): unknown => {
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
+};
+/**
+ * Commander option parser for a repeatable flag: keeps every occurrence
+ * (`--rejected Two --rejected Five` → `["Two", "Five"]`) instead of the last one.
+ */
+export const collect = (value: string, previous: unknown): string[] =>
+  Array.isArray(previous) ? [...(previous as string[]), value] : [value];
+/**
+ * A free-text array flag (steps, rejected options, paths): one item per
+ * occurrence, taken verbatim — a sentence may hold commas, so nothing is split.
+ * An occurrence that is a JSON array is spread, a JSON object is one item, and a
+ * lone `null` clears the field, so everything `json()` took keeps working.
+ */
+export const items = (v: unknown): unknown => {
+  if (v === undefined) return undefined;
+  const parts = Array.isArray(v) ? v : [v];
+  if (parts.length === 1 && typeof parts[0] === "string" && parts[0].trim() === "null") return null;
+  const out: unknown[] = [];
+  for (const part of parts) {
+    if (typeof part !== "string") {
+      out.push(part);
+      continue;
+    }
+    const s = part.trim();
+    if (s.startsWith("[") || s.startsWith("{")) {
+      try {
+        const parsed: unknown = JSON.parse(s);
+        if (Array.isArray(parsed)) out.push(...parsed);
+        else out.push(parsed);
+        continue;
+      } catch {
+        // A sentence that merely starts with a bracket ("[WIP] rename") is text.
+      }
+    }
+    out.push(part);
+  }
+  return out;
+};
+/**
+ * A flag whose value is one of several scalar kinds with a string among them
+ * (`"T-12" | 42`): a JSON primitive when the value is one (`42`, `true`,
+ * `null`), the word itself otherwise — `json()` would reject a bare word.
+ */
+export const scalar = (v: unknown): unknown => {
+  if (v === undefined) return undefined;
+  if (typeof v !== "string") return v;
+  try {
+    const parsed: unknown = JSON.parse(v);
+    if (parsed === null || typeof parsed !== "object") return parsed;
+  } catch {
+    // not JSON — a bare word
+  }
+  return v;
 };
 export const json = (v: unknown): unknown => {
   if (v === undefined) return undefined;

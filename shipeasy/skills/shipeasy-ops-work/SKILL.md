@@ -161,6 +161,9 @@ ack there is no run, so even a finished, PR'd item reads as untouched.
 - The ack moves the item into its working status for you
   (`investigating_by_ai` for an agent, `in_progress` for a human) — so you do
   **not** also issue a separate `--status in_progress` write.
+- **The ack answer carries `brain`** — the decisions, pitfalls and conventions
+  the project brain ties to this item (`ops get` carries the same). Read it
+  before you design: [§1a-2](#1a-2-read-the-brief--what-the-team-already-decided-around-this-item).
 
 Later status writes use `shipeasy ops update <handle> --status <status>` (the
 `<handle>` is the per-item `#number` or the full id; the API resolves either).
@@ -258,20 +261,48 @@ Memory is built from the run record you fill in, so record your `sources`
 (the files you read or changed) on it: that is what makes this ticket
 findable by the next run.
 
-### 1a-2. Read the project brain, and teach it before you finish
+### 1a-2. Read the brief — what the team already decided around this item
 
-The project brain (`shipeasy-brain` skill) holds the knowledge that is not a
-ticket: conventions, pitfalls, decisions and how components fit, linked to
-the files, flags and metrics they concern. A fired run's prompt may carry a
-`[[slug]]` line — that is a brain note; read it with `ops_brain_get`. Search
-it for the area you are about to touch: `ops_brain_search` (CLI `shipeasy ops
-brain search "<topic>"`).
+The project brain (`shipeasy-brain` skill) holds what is not a ticket: the
+decisions the team made and why, the pitfalls, the conventions — linked to the
+files, flags and metrics they concern. Three habits, at three moments of the
+item:
 
-Before you close out the item: if the work taught you something durable a
-future run needs — a convention, a pitfall, why a decision went the way it
-did — teach it with `ops_brain_ingest` (`extract: false`, one subject per
-note, `evidence` copied verbatim from the repo). Search first so you update
-the note that exists rather than adding a second one.
+**Before you design — read the brief.** `ops get` and the ack answer both
+carry it as `brain`: up to five notes tied to this item, each with `because`
+(why it is there). Read it before any code. Once you know which files you will
+touch, ask again by them: `shipeasy ops brain brief --item <handle> --paths
+<file>,<dir>` (MCP `ops_brain_brief`). A fired run's prompt may also carry a
+`[[slug]]` line — that is a brain note. Open a note before you rely on its
+headline: `shipeasy ops brain get <slug> --item <handle>` (MCP `ops_brain_get`).
+
+- A **`decision`** note shows what was chosen, what was rejected and why. It
+  binds like this item's own answered questions: build to it. If this item
+  genuinely needs a different call, ask a structured question that names the
+  decision — never override it silently.
+- A **`pitfall`** is a check your fix must pass; a **`convention`** is how it
+  is done here. Follow them, or say in the report why not.
+
+**The moment a person makes a call — record it.** When a person decides
+something in your session *outside* a structured question — in chat, in a
+review comment, in reply to something you asked directly — record it at once,
+while the reason is in front of you (MCP `ops_brain_decide`):
+
+```bash
+shipeasy ops brain decide "<the decision in one line>" \
+  --chosen "<what was chosen>" --rejected "<an alternative turned down>" \
+  --why "<their reason>" --by <who decided> --item <handle>
+```
+
+Not for an answered `ops questions ask` question (the platform records that
+decision itself), "no preference", or a routing answer such as "send it to QA".
+
+**Before you close out — teach what the work taught.** If the work taught
+something a later run needs — a pitfall, a convention, how a component fits,
+where the code lives — send it with `ops_brain_ingest` (`extract: false`, one
+subject per note, `evidence` copied verbatim from the repo). Search first
+(`ops_brain_search`) so you update the note that exists rather than adding a
+second one. Nothing durable learned: skip it, and say so in the report.
 
 ### 1b. Work the item per its type runbook
 
@@ -292,6 +323,11 @@ repeated in the runbooks:
 - **Run the gate.** Unit tests touching the file, `pnpm type-check` if TS
   changed, reload the page for UI fixes, an e2e spec for new UI workflows —
   follow the repo's own contributor/test conventions.
+- **Teach before you close.** Before the completion write, send what the work
+  taught to the project brain — a pitfall, a convention, where the code lives
+  ([§1a-2](#1a-2-read-the-brief--what-the-team-already-decided-around-this-item)).
+  A call a person made along the way is already recorded; if it is not, record
+  it now.
 - **Status lifecycle (every type).** **Ack** when you start (§1 — opens the run
   and moves the item into its working status); `resolved` only if confidently
   fixed + verified, else **`ready_for_qa` when implemented** and a human must
@@ -368,6 +404,10 @@ leaving it in a comment. `shipeasy ops questions ask <handle>` (MCP
   cancel <handle> <questionId>`.
 - Escalation (below) is for work a human must **do**; a question is for a
   decision a human must **make** between options you can name.
+- An answered question is recorded in the project brain by the platform. A
+  call a person makes any other way — in chat, in a review — is not: record it
+  yourself with `ops_brain_decide`
+  ([§1a-2](#1a-2-read-the-brief--what-the-team-already-decided-around-this-item)).
 
 ### 1c. Report and continue
 
@@ -382,6 +422,7 @@ done: report and end the run, never pull more.
   Decisions: <"<header>: <answer>" per answered question applied | "—">
   Verify: <test cmd | dev-server URL | "manual" | "watch fingerprint drop off">
   Asked:  <"<header>" per question you opened and are waiting on | "—">
+  Brain:  <"followed: <note>" | "decided: <title>" | "taught: <title>" | "—">
   Notify: <"raised: <title>" when you escalated via ops notify | "—">
   PR:     <url | "—">
 ```
@@ -594,6 +635,7 @@ Processed N items (bugs X, features Y, errors Z, alerts W).
   acknowledged / no-op:         …
   left unresolved (gap noted):  …
 Notifications raised:           <one line per escalation: #item — what's blocked>
+Project brain:                  <one line per decision recorded or note taught | "nothing new">
 Pull requests opened:           <one line per PR: url — item>
 Diff footprint:
 $(git diff --stat)
@@ -613,6 +655,10 @@ push straight to the default branch.
 - **Answered questions win.** Read the item's questions before working it;
   a `completed` answer outranks your judgment, the runbook, the description,
   and earlier work — build to it, and never re-ask an open one.
+- **Brief first, decide at once, teach last.** Read the item's `brain` before
+  you design and build to the decisions in it; record a person's call with
+  `ops_brain_decide` the moment it is made; teach what the work taught with
+  `ops_brain_ingest` before the status flips.
 - **Never flip `wont_fix` without asking** — product decision.
 - **Recordings need human acknowledgement** — don't claim a bug fixed if you
   skipped its recording.
