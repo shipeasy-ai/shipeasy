@@ -137,7 +137,10 @@ export const zErrorCode = z.enum([
     'EXPERIMENT_IMMUTABLE_FIELD',
     'METRIC_NOT_FOUND',
     'METRIC_UNKNOWN_ID',
-    'AGENT_NOT_CONNECTED'
+    'AGENT_NOT_CONNECTED',
+    'GENERATOR_NOT_CONNECTED',
+    'GENERATOR_BALANCE',
+    'SPEND_LIMIT'
 ]);
 
 /**
@@ -5532,6 +5535,79 @@ export const zCreateTrailMarketingMediaRequest = z.object({
 });
 
 /**
+ * Where a generation stands. `queued` and `in_progress` are still running; the rest are final. `completed` carries `media`; `failed`, `nsfw` (rejected by the generator's moderation) and `canceled` were not charged and carry `error`.
+ */
+export const zTrailMarketingGenerationStatus = z.enum([
+    'queued',
+    'in_progress',
+    'completed',
+    'failed',
+    'nsfw',
+    'canceled'
+]);
+
+/**
+ * One request to the project's connected media generator (Higgsfield) for an image or a video on a trail. It answers at once and finishes in the background — read it again until its `status` is final. A `completed` generation's file is copied into the trail's media and its `media.url` is the public link a post, an email or an ad carries.
+ */
+export const zTrailMarketingGeneration = z.object({
+    id: z.string(),
+    provider: z.string(),
+    model: z.string(),
+    kind: zTrailMarketingMediaKind,
+    prompt: z.string(),
+    status: zTrailMarketingGenerationStatus,
+    estimatedUsd: z.number().gte(0),
+    media: zTrailMarketingMedia.nullable(),
+    error: z.string().nullable(),
+    requestedBy: z.string(),
+    createdAt: z.iso.datetime(),
+    finishedAt: z.iso.datetime().nullable()
+});
+
+/**
+ * The trail's generations, newest first (the latest 50).
+ */
+export const zListTrailMarketingGenerationsResponse = z.object({
+    data: z.array(zTrailMarketingGeneration)
+});
+
+/**
+ * Body for `POST /api/admin/trails/{handle}/marketing-media/generations`. `kind` and `prompt` are enough; the rest shapes the result. Show the REAL product — start a video from an uploaded screenshot (`imageUrl`) rather than inventing an interface that does not exist.
+ */
+export const zCreateTrailMarketingGenerationRequest = z.object({
+    kind: zTrailMarketingMediaKind,
+    prompt: z.string().min(1).max(4000),
+    imageUrl: z.url().max(2000).optional(),
+    aspectRatio: z.string().regex(/^(auto|[0-9]{1,2}:[0-9]{1,2})$/).optional(),
+    durationSeconds: z.int().gte(1).lte(60).optional(),
+    model: z.string().max(200).regex(/^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*){1,5}$/).optional(),
+    input: z.record(z.string(), z.unknown()).optional()
+});
+
+/**
+ * The project's media generator — Higgsfield, connected with the project's own API key so every generation is billed to the project's own balance there — and the limits a person set on what agents may spend. The key itself is never returned.
+ */
+export const zTrailMarketingGenerator = z.object({
+    provider: z.string(),
+    connected: z.boolean(),
+    keyHint: z.string().nullable(),
+    maxUsdPerGeneration: z.number(),
+    maxUsdPerDay: z.number(),
+    spentTodayUsd: z.number(),
+    connectedBy: z.string().nullable(),
+    connectedAt: z.iso.datetime().nullable()
+});
+
+/**
+ * Body for `PUT /api/admin/marketing-generator`. Send `keyId` and `keySecret` together to connect or replace the key; send only the limits to change them on a generator already connected.
+ */
+export const zConnectMarketingGeneratorRequest = z.object({
+    keyId: z.string().min(1).max(200).optional(),
+    maxUsdPerGeneration: z.number().gt(0).lte(500).optional(),
+    maxUsdPerDay: z.number().gt(0).lte(500).optional()
+});
+
+/**
  * An uploaded or pasted contact list. Selectable as an email audience only while it carries a consent attestation and is not archived.
  */
 export const zMarketingList = z.object({
@@ -7042,6 +7118,31 @@ export const zUpdateEntityTagsRequest = z.object({
 });
 
 /**
+ * Which final action closed the run, or `null` while it is open (or a non-run record).
+ */
+export const zOpsRunActionOrNullWritable = zOpsRunAction.nullable();
+
+/**
+ * Triage priority, or `null` when not set (in an update, `null` clears it).
+ */
+export const zOpsItemPriorityOrNullWritable = zOpsItemPriority.nullable();
+
+/**
+ * Body for `PUT /api/admin/marketing-generator`. Send `keyId` and `keySecret` together to connect or replace the key; send only the limits to change them on a generator already connected.
+ */
+export const zConnectMarketingGeneratorRequestWritable = z.object({
+    keyId: z.string().min(1).max(200).optional(),
+    keySecret: z.string().min(1).max(400).optional(),
+    maxUsdPerGeneration: z.number().gt(0).lte(500).optional(),
+    maxUsdPerDay: z.number().gt(0).lte(500).optional()
+});
+
+/**
+ * Body for `POST /api/admin/i18n/profiles/{profileId}/publish`. Publishing is profile-wide — the whole profile is snapshotted into one KV blob — so the body takes no options.
+ */
+export const zPublishI18nProfileRequestWritable = z.record(z.string(), z.never());
+
+/**
  * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
  */
 export const zProjectId = z.string();
@@ -7080,6 +7181,11 @@ export const zMarketingAssetId = z.string().min(1).max(64).regex(/^[0-9a-fA-F-]{
  * The media's id (`TrailMarketingMedia.id`).
  */
 export const zMarketingMediaId = z.string().min(1).max(64).regex(/^[0-9a-fA-F-]{32,36}$/);
+
+/**
+ * The generation's id (`TrailMarketingGeneration.id`).
+ */
+export const zMarketingGenerationId = z.string().min(1).max(64).regex(/^[0-9a-fA-F-]{32,36}$/);
 
 /**
  * The contact list's id (`MarketingList.id`).
@@ -9592,6 +9698,77 @@ export const zArchiveTrailMarketingMediaPath = z.object({
  */
 export const zArchiveTrailMarketingMediaResponse = zTrailMarketingMedia;
 
+export const zListTrailMarketingGenerationsHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+export const zListTrailMarketingGenerationsPath = z.object({
+    handle: z.string().min(1).max(64).regex(/^(?:T-[0-9]+|[0-9a-fA-F-]{32,36})$/)
+});
+
+/**
+ * The trail's generations
+ */
+export const zListTrailMarketingGenerationsResponse2 = zListTrailMarketingGenerationsResponse;
+
+export const zCreateTrailMarketingGenerationBody = zCreateTrailMarketingGenerationRequest;
+
+export const zCreateTrailMarketingGenerationHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+export const zCreateTrailMarketingGenerationPath = z.object({
+    handle: z.string().min(1).max(64).regex(/^(?:T-[0-9]+|[0-9a-fA-F-]{32,36})$/)
+});
+
+/**
+ * The generation, queued
+ */
+export const zCreateTrailMarketingGenerationResponse = zTrailMarketingGeneration;
+
+export const zGetTrailMarketingGenerationHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+export const zGetTrailMarketingGenerationPath = z.object({
+    handle: z.string().min(1).max(64).regex(/^(?:T-[0-9]+|[0-9a-fA-F-]{32,36})$/),
+    generationId: z.string().min(1).max(64).regex(/^[0-9a-fA-F-]{32,36}$/)
+});
+
+/**
+ * The generation
+ */
+export const zGetTrailMarketingGenerationResponse = zTrailMarketingGeneration;
+
+export const zGetMarketingGeneratorHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+/**
+ * The generator
+ */
+export const zGetMarketingGeneratorResponse = zTrailMarketingGenerator;
+
+export const zConnectMarketingGeneratorBody = zConnectMarketingGeneratorRequestWritable;
+
+export const zConnectMarketingGeneratorHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+/**
+ * The generator, connected
+ */
+export const zConnectMarketingGeneratorResponse = zTrailMarketingGenerator;
+
+export const zArchiveMarketingGeneratorHeaders = z.object({
+    'X-Project-Id': z.string().optional()
+});
+
+/**
+ * The generator, disconnected
+ */
+export const zArchiveMarketingGeneratorResponse = zTrailMarketingGenerator;
+
 export const zListMarketingListsHeaders = z.object({
     'X-Project-Id': z.string().optional()
 });
@@ -10101,7 +10278,7 @@ export const zUpsertI18nDraftKeyPath = z.object({
  */
 export const zUpsertI18nDraftKeyResponse = zOkResponse;
 
-export const zPublishI18nProfileBody = zPublishI18nProfileRequest;
+export const zPublishI18nProfileBody = zPublishI18nProfileRequestWritable;
 
 export const zPublishI18nProfileHeaders = z.object({
     'X-Project-Id': z.string().optional()

@@ -50,6 +50,9 @@ All error codes:
 | `METRIC_NOT_FOUND` | The referenced metric does not exist or is not visible to the caller. |
 | `METRIC_UNKNOWN_ID` | The supplied metric id is malformed or not recognised. |
 | `AGENT_NOT_CONNECTED` | The named AI agent type has no connected trigger connector in this project — list the available agents (`ops agents list` / `GET /api/admin/agent-profiles`) and use one of those, or connect the agent under Settings → Triggers. |
+| `GENERATOR_NOT_CONNECTED` | The project has no media generator connected, or the connected key is no longer accepted — a person connects Higgsfield under Settings → Trails. |
+| `GENERATOR_BALANCE` | The project's balance at the media generator is too low for the request — a person adds funds there. |
+| `SPEND_LIMIT` | The request would cost more than the project allows — past its limit for one generation, or past what is left of its limit for the day (resets 00:00 UTC). A person changes either under Settings → Trails. |
 
 Hand-written tools (`projects_upsert` and auth) layer the `.shipeasy` bind or the device-auth flow on top of the admin API rather than being plain spec calls, so they don't use this envelope. All filesystem / AST tooling (project detection, i18n source scanners / codemods / loader install) now lives in the `shipeasy` CLI, not this MCP server.
 
@@ -5114,6 +5117,110 @@ _Errors_ — beyond the [common errors](#errors):
 
 - `NOT_FOUND` — The resource does not exist or is not visible to the caller.
 - `REFERENCED_IN_USE` — The resource cannot be archived/deleted while another resource still references it.
+
+#### `trails_marketing_media_generate`
+
+**Generate an image or a video for a trail**
+
+Ask the project's connected media generator (Higgsfield) for an image or a video. It answers at once with the request `queued`; read it again (`trails marketing-media generation`) until its `status` is final — an image takes seconds, a video minutes. A `completed` generation's file is in the trail's media and its `media.url` goes in a post's or an ad's `media`, or in an email's HTML.
+
+The cost is the project's own: the generator bills the key a person connected. Before anything is made the generator's estimate is checked against the limits that person set — `422` `SPEND_LIMIT` when one generation would cost more than allowed, `429` `SPEND_LIMIT` when the day's limit would be passed, `429` `PLAN_LIMIT` when the plan's generations for the day are used. `409` `GENERATOR_NOT_CONNECTED` when no key is connected, `409` `GENERATOR_BALANCE` when the balance there is too low. A request the generator fails or moderates is not charged and does not count against the day; one that fails after the generator made the file does.
+
+Asking again for exactly what you already have in flight on the trail (same model and input, within ten minutes) answers with that request instead of buying a second — safe to retry after a timeout. Once it has finished, the same ask makes a new one. `422` `VALIDATION` when the trail's media, with what is still being made, already fill it.
+
+Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+Safe for the restricted ops key.
+
+**Use case:** The drafting agent uploaded a screenshot of the new export dialog; it asks for a six-second video that starts from it, for the launch post.
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `handle` | required | `string` | The trail's handle (`T-12`) or its id. _(length 1–64; pattern `^(?:T-[0-9]+\|[0-9a-fA-F-]{32,36})$`)_ |
+| `kind` | required | `"image" \| "video"` | What the file is, decided by its real type and never by the name it came with. |
+| `prompt` | required | `string` | What to make. For a video that starts from `imageUrl`, describe the motion and the camera. _(length 1–4000)_ |
+| `imageUrl` | optional | `string` | A public https picture to start from — a `TrailMarketingMedia.url` works. For a video it is the first frame, and picks an image-to-video model when no `model` is named. _(length 0–2000; format: uri)_ |
+| `aspectRatio` | optional | `string` | Width to height, e.g. `16:9`, `9:16`, `1:1`. The model refuses a ratio it does not make. _(pattern `^(auto\|[0-9]{1,2}:[0-9]{1,2})$`)_ |
+| `durationSeconds` | optional | `integer` | Video only — length in whole seconds. Longer costs more; the model has its own minimum and maximum. _(1–60)_ |
+| `model` | optional | `string` | The generator's endpoint id, to use a specific model. Omit it for the default — `meta/muse-image-2.0/text-to-image` for an image, `meta/muse-video-2.0/text-to-video` for a video, `kling-video/v4.5-preview/image-to-video` for a video with `imageUrl`. _(length 0–200; pattern `^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*){1,5}$`)_ |
+| `input` | optional | `object` | Extra parameters of the chosen model, passed to it as they are (e.g. `{"resolution":"480p"}`). `prompt`, `imageUrl`, `aspectRatio` and `durationSeconds` above win over the same parameter here. |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `BAD_REQUEST` — Malformed request (bad JSON, missing project scope).
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+- `VALIDATION` — The request body failed structural (schema) validation.
+- `GENERATOR_NOT_CONNECTED` — The project has no media generator connected, or the connected key is no longer accepted — a person connects Higgsfield under Settings → Trails.
+- `GENERATOR_BALANCE` — The project's balance at the media generator is too low for the request — a person adds funds there.
+- `SPEND_LIMIT` — The request would cost more than the project allows — past its limit for one generation, or past what is left of its limit for the day (resets 00:00 UTC). A person changes either under Settings → Trails.
+- `PLAN_LIMIT` — The action would exceed a plan quota (e.g. the tier's maximum experiments, metrics, or configs). Upgrade the plan or archive an existing resource.
+
+#### `trails_marketing_media_generation`
+
+**Get a media generation**
+
+One generation, brought up to date with the generator first: this read is what notices that it finished and copies the file into the trail's media. Poll it — every few seconds for an image, every half minute for a video — until `status` is `completed`, `failed`, `nsfw` or `canceled`.
+
+Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+Safe for the restricted ops key.
+
+**Use case:** Wait for the video, then put its `media.url` on the post.
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `handle` | required | `string` | The trail's handle (`T-12`) or its id. _(length 1–64; pattern `^(?:T-[0-9]+\|[0-9a-fA-F-]{32,36})$`)_ |
+| `generationId` | required | `string` | The generation's id (`TrailMarketingGeneration.id`). _(length 1–64; pattern `^[0-9a-fA-F-]{32,36}$`)_ |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+
+#### `trails_marketing_media_generations`
+
+**List a trail's media generations**
+
+The images and videos asked of the project's media generator on this trail, newest first — each with where it stands, what it was estimated to cost and, once finished, the stored media.
+
+Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+Safe for the restricted ops key.
+
+**Use case:** See whether the launch video asked for ten minutes ago has finished.
+
+_Parameters_
+
+| Parameter | | Type | Description |
+| --- | --- | --- | --- |
+| `handle` | required | `string` | The trail's handle (`T-12`) or its id. _(length 1–64; pattern `^(?:T-[0-9]+\|[0-9a-fA-F-]{32,36})$`)_ |
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
+
+#### `trails_marketing_media_generator`
+
+**Get the project's media generator**
+
+Whether the project has a media generator connected, the limits a person set on what generating may cost, and what today's generations have used of them. Never the key.
+
+Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+Safe for the restricted ops key.
+
+**Use case:** Before asking for a video, check a generator is connected and how much of today's limit is left.
+
+_Parameters_
+
+_No parameters._
+
+_Errors_ — beyond the [common errors](#errors):
+
+- `NOT_FOUND` — The resource does not exist or is not visible to the caller.
 
 #### `trails_marketing_media_list`
 

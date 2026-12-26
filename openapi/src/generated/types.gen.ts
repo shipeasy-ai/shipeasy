@@ -221,7 +221,7 @@ export type ListGatesResponse = {
 /**
  * Stable, machine-readable error code. Mirrors the `ErrorCode` catalogue in `@shipeasy/core`. Each operation lists the subset it can return under `x-error-codes`.
  */
-export type ErrorCode = 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'PLAN_REQUIRED' | 'NOT_FOUND' | 'ALREADY_EXISTS' | 'INVALID_TRANSITION' | 'IMMUTABLE_FIELD' | 'READ_ONLY' | 'REFERENCED_IN_USE' | 'VALIDATION' | 'REFERENCED_NOT_FOUND' | 'GROUPS_WEIGHT_SUM' | 'EVENT_PENDING' | 'INTERNAL' | 'PLAN_LIMIT' | 'EXPERIMENT_NO_GOAL_METRIC' | 'EXPERIMENT_ARCHIVED_RESTART' | 'EXPERIMENT_RESTORE_INVALID' | 'EXPERIMENT_NOT_RUNNING' | 'EXPERIMENT_RUNNING_ARCHIVE' | 'EXPERIMENT_IMMUTABLE_FIELD' | 'METRIC_NOT_FOUND' | 'METRIC_UNKNOWN_ID' | 'AGENT_NOT_CONNECTED';
+export type ErrorCode = 'BAD_REQUEST' | 'UNAUTHORIZED' | 'FORBIDDEN' | 'PLAN_REQUIRED' | 'NOT_FOUND' | 'ALREADY_EXISTS' | 'INVALID_TRANSITION' | 'IMMUTABLE_FIELD' | 'READ_ONLY' | 'REFERENCED_IN_USE' | 'VALIDATION' | 'REFERENCED_NOT_FOUND' | 'GROUPS_WEIGHT_SUM' | 'EVENT_PENDING' | 'INTERNAL' | 'PLAN_LIMIT' | 'EXPERIMENT_NO_GOAL_METRIC' | 'EXPERIMENT_ARCHIVED_RESTART' | 'EXPERIMENT_RESTORE_INVALID' | 'EXPERIMENT_NOT_RUNNING' | 'EXPERIMENT_RUNNING_ARCHIVE' | 'EXPERIMENT_IMMUTABLE_FIELD' | 'METRIC_NOT_FOUND' | 'METRIC_UNKNOWN_ID' | 'AGENT_NOT_CONNECTED' | 'GENERATOR_NOT_CONNECTED' | 'GENERATOR_BALANCE' | 'SPEND_LIMIT';
 
 /**
  * Uniform error envelope returned by every admin endpoint on a non-2xx status. `error` is the human-readable message; `code` is the stable machine code (present whenever the failure maps to a catalogued `ErrorCode`); `detail` carries extra context (validation paths, conflicting field); `fields` maps each failing input field to its own message; `instructions` is optional actionable guidance for resolving the error; `schema` echoes back the expected JSON Schema when a value failed schema validation.
@@ -9689,6 +9689,143 @@ export type CreateTrailMarketingMediaRequest = {
 };
 
 /**
+ * Where a generation stands. `queued` and `in_progress` are still running; the rest are final. `completed` carries `media`; `failed`, `nsfw` (rejected by the generator's moderation) and `canceled` were not charged and carry `error`.
+ */
+export type TrailMarketingGenerationStatus = 'queued' | 'in_progress' | 'completed' | 'failed' | 'nsfw' | 'canceled';
+
+/**
+ * One request to the project's connected media generator (Higgsfield) for an image or a video on a trail. It answers at once and finishes in the background — read it again until its `status` is final. A `completed` generation's file is copied into the trail's media and its `media.url` is the public link a post, an email or an ad carries.
+ */
+export type TrailMarketingGeneration = {
+    /**
+     * The generation's id (a uuid).
+     */
+    id: string;
+    /**
+     * The generator that makes it. `higgsfield`.
+     */
+    provider: string;
+    /**
+     * The generator's endpoint id that was used, e.g. `meta/muse-image-2.0/text-to-image`.
+     */
+    model: string;
+    kind: TrailMarketingMediaKind;
+    prompt: string;
+    status: TrailMarketingGenerationStatus;
+    /**
+     * What the generator estimated this request costs, in US dollars, charged to the project's own balance there. Counted against the project's limit for the day unless the request ends `failed`, `nsfw` or `canceled`.
+     */
+    estimatedUsd: number;
+    /**
+     * The stored file, once `completed`. `null` until then, and again if that media is later archived.
+     */
+    media: TrailMarketingMedia | null;
+    /**
+     * Why it produced no media, when it did not.
+     */
+    error: string | null;
+    /**
+     * Who asked — a person's email, or the agent's name.
+     */
+    requestedBy: string;
+    createdAt: string;
+    finishedAt: string | null;
+};
+
+/**
+ * The trail's generations, newest first (the latest 50).
+ */
+export type ListTrailMarketingGenerationsResponse = {
+    data: Array<TrailMarketingGeneration>;
+};
+
+/**
+ * Body for `POST /api/admin/trails/{handle}/marketing-media/generations`. `kind` and `prompt` are enough; the rest shapes the result. Show the REAL product — start a video from an uploaded screenshot (`imageUrl`) rather than inventing an interface that does not exist.
+ */
+export type CreateTrailMarketingGenerationRequest = {
+    kind: TrailMarketingMediaKind;
+    /**
+     * What to make. For a video that starts from `imageUrl`, describe the motion and the camera.
+     */
+    prompt: string;
+    /**
+     * A public https picture to start from — a `TrailMarketingMedia.url` works. For a video it is the first frame, and picks an image-to-video model when no `model` is named.
+     */
+    imageUrl?: string;
+    /**
+     * Width to height, e.g. `16:9`, `9:16`, `1:1`. The model refuses a ratio it does not make.
+     */
+    aspectRatio?: string;
+    /**
+     * Video only — length in whole seconds. Longer costs more; the model has its own minimum and maximum.
+     */
+    durationSeconds?: number;
+    /**
+     * The generator's endpoint id, to use a specific model. Omit it for the default — `meta/muse-image-2.0/text-to-image` for an image, `meta/muse-video-2.0/text-to-video` for a video, `kling-video/v4.5-preview/image-to-video` for a video with `imageUrl`.
+     */
+    model?: string;
+    /**
+     * Extra parameters of the chosen model, passed to it as they are (e.g. `{"resolution":"480p"}`). `prompt`, `imageUrl`, `aspectRatio` and `durationSeconds` above win over the same parameter here.
+     */
+    input?: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * The project's media generator — Higgsfield, connected with the project's own API key so every generation is billed to the project's own balance there — and the limits a person set on what agents may spend. The key itself is never returned.
+ */
+export type TrailMarketingGenerator = {
+    /**
+     * The generator. `higgsfield`.
+     */
+    provider: string;
+    /**
+     * Whether a key is connected. `false` — generating is refused until a person connects one under Settings → Trails.
+     */
+    connected: boolean;
+    /**
+     * The last four characters of the connected key's id, to tell which key it is.
+     */
+    keyHint: string | null;
+    /**
+     * The most one generation may be estimated to cost, in US dollars.
+     */
+    maxUsdPerGeneration: number;
+    /**
+     * The most the project's generations may be estimated to cost in one UTC day, in US dollars.
+     */
+    maxUsdPerDay: number;
+    /**
+     * The estimates of today's generations so far (UTC), leaving out those that failed, were moderated or were canceled.
+     */
+    spentTodayUsd: number;
+    /**
+     * The person who connected the key.
+     */
+    connectedBy: string | null;
+    connectedAt: string | null;
+};
+
+/**
+ * Body for `PUT /api/admin/marketing-generator`. Send `keyId` and `keySecret` together to connect or replace the key; send only the limits to change them on a generator already connected.
+ */
+export type ConnectMarketingGeneratorRequest = {
+    /**
+     * The Higgsfield API key id (console.higgsfield.ai).
+     */
+    keyId?: string;
+    /**
+     * The most one generation may be estimated to cost, in US dollars. Defaults to 3.
+     */
+    maxUsdPerGeneration?: number;
+    /**
+     * The most the project's generations may be estimated to cost in one UTC day, in US dollars. Defaults to 20.
+     */
+    maxUsdPerDay?: number;
+};
+
+/**
  * An uploaded or pasted contact list. Selectable as an email audience only while it carries a consent attestation and is not archived.
  */
 export type MarketingList = {
@@ -12561,6 +12698,45 @@ export type UpdateEntityTagsRequest = {
 };
 
 /**
+ * Which final action closed the run, or `null` while it is open (or a non-run record).
+ */
+export type OpsRunActionOrNullWritable = OpsRunAction | null;
+
+/**
+ * Triage priority, or `null` when not set (in an update, `null` clears it).
+ */
+export type OpsItemPriorityOrNullWritable = OpsItemPriority | null;
+
+/**
+ * Body for `PUT /api/admin/marketing-generator`. Send `keyId` and `keySecret` together to connect or replace the key; send only the limits to change them on a generator already connected.
+ */
+export type ConnectMarketingGeneratorRequestWritable = {
+    /**
+     * The Higgsfield API key id (console.higgsfield.ai).
+     */
+    keyId?: string;
+    /**
+     * The key's secret. Stored encrypted; never returned.
+     */
+    keySecret?: string;
+    /**
+     * The most one generation may be estimated to cost, in US dollars. Defaults to 3.
+     */
+    maxUsdPerGeneration?: number;
+    /**
+     * The most the project's generations may be estimated to cost in one UTC day, in US dollars. Defaults to 20.
+     */
+    maxUsdPerDay?: number;
+};
+
+/**
+ * Body for `POST /api/admin/i18n/profiles/{profileId}/publish`. Publishing is profile-wide — the whole profile is snapshotted into one KV blob — so the body takes no options.
+ */
+export type PublishI18nProfileRequestWritable = {
+    [key: string]: never;
+};
+
+/**
  * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
  */
 export type ProjectId = string;
@@ -12599,6 +12775,11 @@ export type MarketingAssetId = string;
  * The media's id (`TrailMarketingMedia.id`).
  */
 export type MarketingMediaId = string;
+
+/**
+ * The generation's id (`TrailMarketingGeneration.id`).
+ */
+export type MarketingGenerationId = string;
 
 /**
  * The contact list's id (`MarketingList.id`).
@@ -22165,6 +22346,307 @@ export type ArchiveTrailMarketingMediaResponses = {
 
 export type ArchiveTrailMarketingMediaResponse = ArchiveTrailMarketingMediaResponses[keyof ArchiveTrailMarketingMediaResponses];
 
+export type ListTrailMarketingGenerationsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path: {
+        /**
+         * The trail's handle (`T-12`) or its id.
+         */
+        handle: string;
+    };
+    query?: never;
+    url: '/api/admin/trails/{handle}/marketing-media/generations';
+};
+
+export type ListTrailMarketingGenerationsErrors = {
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+};
+
+export type ListTrailMarketingGenerationsError = ListTrailMarketingGenerationsErrors[keyof ListTrailMarketingGenerationsErrors];
+
+export type ListTrailMarketingGenerationsResponses = {
+    /**
+     * The trail's generations
+     */
+    200: ListTrailMarketingGenerationsResponse;
+};
+
+export type ListTrailMarketingGenerationsResponse2 = ListTrailMarketingGenerationsResponses[keyof ListTrailMarketingGenerationsResponses];
+
+export type CreateTrailMarketingGenerationData = {
+    body: CreateTrailMarketingGenerationRequest;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path: {
+        /**
+         * The trail's handle (`T-12`) or its id.
+         */
+        handle: string;
+    };
+    query?: never;
+    url: '/api/admin/trails/{handle}/marketing-media/generations';
+};
+
+export type CreateTrailMarketingGenerationErrors = {
+    /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The mutation conflicts with current state.
+     */
+    409: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
+    /**
+     * The public intake is rate-limited per (project, client IP). Back off and retry;
+     * the limit is a burst guard, not a quota, so a modest delay clears it.
+     */
+    429: Error;
+    /**
+     * The request was well-formed and the resource exists, but a downstream provider
+     * the endpoint delegates to (e.g. a connector's Slack/GitHub/cloud-agent dispatch)
+     * failed. The failure is upstream of this API, not a client error. No stable
+     * `ErrorCode` is assigned to upstream failures, so `code` is omitted.
+     */
+    502: Error;
+    /**
+     * A backing store the endpoint needs is not bound in this environment. Transient
+     * and infrastructural — no stable `ErrorCode` is assigned, so `code` is omitted.
+     */
+    503: Error;
+};
+
+export type CreateTrailMarketingGenerationError = CreateTrailMarketingGenerationErrors[keyof CreateTrailMarketingGenerationErrors];
+
+export type CreateTrailMarketingGenerationResponses = {
+    /**
+     * The generation, queued
+     */
+    201: TrailMarketingGeneration;
+};
+
+export type CreateTrailMarketingGenerationResponse = CreateTrailMarketingGenerationResponses[keyof CreateTrailMarketingGenerationResponses];
+
+export type GetTrailMarketingGenerationData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path: {
+        /**
+         * The trail's handle (`T-12`) or its id.
+         */
+        handle: string;
+        /**
+         * The generation's id (`TrailMarketingGeneration.id`).
+         */
+        generationId: string;
+    };
+    query?: never;
+    url: '/api/admin/trails/{handle}/marketing-media/generations/{generationId}';
+};
+
+export type GetTrailMarketingGenerationErrors = {
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+};
+
+export type GetTrailMarketingGenerationError = GetTrailMarketingGenerationErrors[keyof GetTrailMarketingGenerationErrors];
+
+export type GetTrailMarketingGenerationResponses = {
+    /**
+     * The generation
+     */
+    200: TrailMarketingGeneration;
+};
+
+export type GetTrailMarketingGenerationResponse = GetTrailMarketingGenerationResponses[keyof GetTrailMarketingGenerationResponses];
+
+export type GetMarketingGeneratorData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/admin/marketing-generator';
+};
+
+export type GetMarketingGeneratorErrors = {
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+};
+
+export type GetMarketingGeneratorError = GetMarketingGeneratorErrors[keyof GetMarketingGeneratorErrors];
+
+export type GetMarketingGeneratorResponses = {
+    /**
+     * The generator
+     */
+    200: TrailMarketingGenerator;
+};
+
+export type GetMarketingGeneratorResponse = GetMarketingGeneratorResponses[keyof GetMarketingGeneratorResponses];
+
+export type ConnectMarketingGeneratorData = {
+    body: ConnectMarketingGeneratorRequestWritable;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/admin/marketing-generator';
+};
+
+export type ConnectMarketingGeneratorErrors = {
+    /**
+     * The request was malformed (bad JSON or missing project scope).
+     */
+    400: Error;
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The request body failed validation.
+     */
+    422: Error;
+    /**
+     * The request was well-formed and the resource exists, but a downstream provider
+     * the endpoint delegates to (e.g. a connector's Slack/GitHub/cloud-agent dispatch)
+     * failed. The failure is upstream of this API, not a client error. No stable
+     * `ErrorCode` is assigned to upstream failures, so `code` is omitted.
+     */
+    502: Error;
+};
+
+export type ConnectMarketingGeneratorError = ConnectMarketingGeneratorErrors[keyof ConnectMarketingGeneratorErrors];
+
+export type ConnectMarketingGeneratorResponses = {
+    /**
+     * The generator, connected
+     */
+    200: TrailMarketingGenerator;
+};
+
+export type ConnectMarketingGeneratorResponse = ConnectMarketingGeneratorResponses[keyof ConnectMarketingGeneratorResponses];
+
+export type ArchiveMarketingGeneratorData = {
+    body?: never;
+    headers?: {
+        /**
+         * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).
+         */
+        'X-Project-Id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/admin/marketing-generator/archive';
+};
+
+export type ArchiveMarketingGeneratorErrors = {
+    /**
+     * Missing or invalid admin SDK key.
+     */
+    401: Error;
+    /**
+     * The key is valid but not allowed to perform this action.
+     */
+    403: Error;
+    /**
+     * The resource does not exist or is not visible to the caller.
+     */
+    404: Error;
+    /**
+     * The mutation conflicts with current state.
+     */
+    409: Error;
+};
+
+export type ArchiveMarketingGeneratorError = ArchiveMarketingGeneratorErrors[keyof ArchiveMarketingGeneratorErrors];
+
+export type ArchiveMarketingGeneratorResponses = {
+    /**
+     * The generator, disconnected
+     */
+    200: TrailMarketingGenerator;
+};
+
+export type ArchiveMarketingGeneratorResponse = ArchiveMarketingGeneratorResponses[keyof ArchiveMarketingGeneratorResponses];
+
 export type ListMarketingListsData = {
     body?: never;
     headers?: {
@@ -24314,7 +24796,7 @@ export type UpsertI18nDraftKeyResponses = {
 export type UpsertI18nDraftKeyResponse = UpsertI18nDraftKeyResponses[keyof UpsertI18nDraftKeyResponses];
 
 export type PublishI18nProfileData = {
-    body?: PublishI18nProfileRequest;
+    body?: PublishI18nProfileRequestWritable;
     headers?: {
         /**
          * Project the request operates on. Optional — defaults to the project the SDK key belongs to; pass it only to scope a multi-project key (the generated client sets it once from its configuration, so per-call callers never thread it).

@@ -796,6 +796,193 @@ CreateTrailMarketingMediaRequest:
       maxLength: 100
       description: Media type, e.g. `image/png`. Defaults from the data URI, the fetched response, or the filename extension.
   additionalProperties: false
+TrailMarketingGenerationStatus:
+  type: string
+  enum:
+    - queued
+    - in_progress
+    - completed
+    - failed
+    - nsfw
+    - canceled
+  description: Where a generation stands. `queued` and `in_progress` are still running; the rest are final. `completed` carries `media`; `failed`, `nsfw` (rejected by the generator's moderation) and `canceled` were not charged and carry `error`.
+TrailMarketingGeneration:
+  type: object
+  description: One request to the project's connected media generator (Higgsfield) for an image or a video on a trail. It answers at once and finishes in the background — read it again until its `status` is final. A `completed` generation's file is copied into the trail's media and its `media.url` is the public link a post, an email or an ad carries.
+  properties:
+    id:
+      type: string
+      description: The generation's id (a uuid).
+    provider:
+      type: string
+      description: The generator that makes it. `higgsfield`.
+    model:
+      type: string
+      description: The generator's endpoint id that was used, e.g. `meta/muse-image-2.0/text-to-image`.
+    kind:
+      $ref: "#/TrailMarketingMediaKind"
+    prompt:
+      type: string
+    status:
+      $ref: "#/TrailMarketingGenerationStatus"
+    estimatedUsd:
+      type: number
+      minimum: 0
+      description: What the generator estimated this request costs, in US dollars, charged to the project's own balance there. Counted against the project's limit for the day unless the request ends `failed`, `nsfw` or `canceled`.
+    media:
+      anyOf:
+        - $ref: "#/TrailMarketingMedia"
+        - type: "null"
+      description: The stored file, once `completed`. `null` until then, and again if that media is later archived.
+    error:
+      type:
+        - string
+        - "null"
+      description: Why it produced no media, when it did not.
+    requestedBy:
+      type: string
+      description: Who asked — a person's email, or the agent's name.
+    createdAt:
+      type: string
+      format: date-time
+    finishedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+  required:
+    - id
+    - provider
+    - model
+    - kind
+    - prompt
+    - status
+    - estimatedUsd
+    - media
+    - error
+    - requestedBy
+    - createdAt
+    - finishedAt
+  additionalProperties: false
+CreateTrailMarketingGenerationRequest:
+  type: object
+  description: Body for `POST /api/admin/trails/{handle}/marketing-media/generations`. `kind` and `prompt` are enough; the rest shapes the result. Show the REAL product — start a video from an uploaded screenshot (`imageUrl`) rather than inventing an interface that does not exist.
+  properties:
+    kind:
+      $ref: "#/TrailMarketingMediaKind"
+    prompt:
+      type: string
+      minLength: 1
+      maxLength: 4000
+      description: What to make. For a video that starts from `imageUrl`, describe the motion and the camera.
+    imageUrl:
+      type: string
+      format: uri
+      maxLength: 2000
+      description: A public https picture to start from — a `TrailMarketingMedia.url` works. For a video it is the first frame, and picks an image-to-video model when no `model` is named.
+    aspectRatio:
+      type: string
+      pattern: ^(auto|[0-9]{1,2}:[0-9]{1,2})$
+      description: Width to height, e.g. `16:9`, `9:16`, `1:1`. The model refuses a ratio it does not make.
+    durationSeconds:
+      type: integer
+      minimum: 1
+      maximum: 60
+      description: Video only — length in whole seconds. Longer costs more; the model has its own minimum and maximum.
+    model:
+      type: string
+      maxLength: 200
+      pattern: ^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*){1,5}$
+      description: The generator's endpoint id, to use a specific model. Omit it for the default — `meta/muse-image-2.0/text-to-image` for an image, `meta/muse-video-2.0/text-to-video` for a video, `kling-video/v4.5-preview/image-to-video` for a video with `imageUrl`.
+    input:
+      type: object
+      additionalProperties: true
+      description: Extra parameters of the chosen model, passed to it as they are (e.g. `{"resolution":"480p"}`). `prompt`, `imageUrl`, `aspectRatio` and `durationSeconds` above win over the same parameter here.
+  required:
+    - kind
+    - prompt
+  additionalProperties: false
+ListTrailMarketingGenerationsResponse:
+  type: object
+  description: The trail's generations, newest first (the latest 50).
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/TrailMarketingGeneration"
+  required:
+    - data
+  additionalProperties: false
+TrailMarketingGenerator:
+  type: object
+  description: The project's media generator — Higgsfield, connected with the project's own API key so every generation is billed to the project's own balance there — and the limits a person set on what agents may spend. The key itself is never returned.
+  properties:
+    provider:
+      type: string
+      description: The generator. `higgsfield`.
+    connected:
+      type: boolean
+      description: Whether a key is connected. `false` — generating is refused until a person connects one under Settings → Trails.
+    keyHint:
+      type:
+        - string
+        - "null"
+      description: The last four characters of the connected key's id, to tell which key it is.
+    maxUsdPerGeneration:
+      type: number
+      description: The most one generation may be estimated to cost, in US dollars.
+    maxUsdPerDay:
+      type: number
+      description: The most the project's generations may be estimated to cost in one UTC day, in US dollars.
+    spentTodayUsd:
+      type: number
+      description: The estimates of today's generations so far (UTC), leaving out those that failed, were moderated or were canceled.
+    connectedBy:
+      type:
+        - string
+        - "null"
+      description: The person who connected the key.
+    connectedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+  required:
+    - provider
+    - connected
+    - keyHint
+    - maxUsdPerGeneration
+    - maxUsdPerDay
+    - spentTodayUsd
+    - connectedBy
+    - connectedAt
+  additionalProperties: false
+ConnectMarketingGeneratorRequest:
+  type: object
+  description: Body for `PUT /api/admin/marketing-generator`. Send `keyId` and `keySecret` together to connect or replace the key; send only the limits to change them on a generator already connected.
+  properties:
+    keyId:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: The Higgsfield API key id (console.higgsfield.ai).
+    keySecret:
+      type: string
+      minLength: 1
+      maxLength: 400
+      writeOnly: true
+      description: The key's secret. Stored encrypted; never returned.
+    maxUsdPerGeneration:
+      type: number
+      exclusiveMinimum: 0
+      maximum: 500
+      description: The most one generation may be estimated to cost, in US dollars. Defaults to 3.
+    maxUsdPerDay:
+      type: number
+      exclusiveMinimum: 0
+      maximum: 500
+      description: The most the project's generations may be estimated to cost in one UTC day, in US dollars. Defaults to 20.
+  additionalProperties: false
 ListTrailMarketingMediaResponse:
   type: object
   description: The trail's media, newest first. Archived media is left out.

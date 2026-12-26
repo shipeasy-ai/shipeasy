@@ -746,6 +746,304 @@
       positional:
       - handle
       - mediaId
+/api/admin/trails/{handle}/marketing-media/generations:
+  get:
+    operationId: listTrailMarketingGenerations
+    summary: List a trail's media generations
+    description: 'The images and videos asked of the project''s media generator on this trail, newest first — each with where it stands, what it was estimated to cost and, once finished, the stored media.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Safe for the restricted ops key.
+
+
+      **Use case:** See whether the launch video asked for ten minutes ago has finished.'
+    tags:
+    - Marketing media
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    - $ref: ../components/parameters.yaml#/TrailHandle
+    responses:
+      '200':
+        description: The trail's generations
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/ListTrailMarketingGenerationsResponse
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+    x-error-codes:
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    x-cli:
+      name: generations
+      positional:
+      - handle
+  post:
+    operationId: createTrailMarketingGeneration
+    summary: Generate an image or a video for a trail
+    description: 'Ask the project''s connected media generator (Higgsfield) for an image or a video. It answers at once with the request `queued`; read it again (`trails marketing-media generation`) until its `status` is final — an image takes seconds, a video minutes. A `completed` generation''s file is in the trail''s media and its `media.url` goes in a post''s or an ad''s `media`, or in an email''s HTML.
+
+
+      The cost is the project''s own: the generator bills the key a person connected. Before anything is made the generator''s estimate is checked against the limits that person set — `422` `SPEND_LIMIT` when one generation would cost more than allowed, `429` `SPEND_LIMIT` when the day''s limit would be passed, `429` `PLAN_LIMIT` when the plan''s generations for the day are used. `409` `GENERATOR_NOT_CONNECTED` when no key is connected, `409` `GENERATOR_BALANCE` when the balance there is too low. A request the generator fails or moderates is not charged and does not count against the day; one that fails after the generator made the file does.
+
+
+      Asking again for exactly what you already have in flight on the trail (same model and input, within ten minutes) answers with that request instead of buying a second — safe to retry after a timeout. Once it has finished, the same ask makes a new one. `422` `VALIDATION` when the trail''s media, with what is still being made, already fill it.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Safe for the restricted ops key.
+
+
+      **Use case:** The drafting agent uploaded a screenshot of the new export dialog; it asks for a six-second video that starts from it, for the launch post.'
+    tags:
+    - Marketing media
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    - $ref: ../components/parameters.yaml#/TrailHandle
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/trail-marketing.yaml#/CreateTrailMarketingGenerationRequest
+          example:
+            kind: video
+            prompt: Slow push in on the export dialog as the columns are ticked one by one
+            imageUrl: https://shipeasy.ai/m/0f0f0f0f-0000-4000-8000-000000000001/export-dialog.png
+            durationSeconds: 6
+    responses:
+      '201':
+        description: The generation, queued
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/TrailMarketingGeneration
+      '400':
+        $ref: ../components/responses.yaml#/BadRequest
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+      '409':
+        $ref: ../components/responses.yaml#/Conflict
+      '422':
+        $ref: ../components/responses.yaml#/UnprocessableEntity
+      '429':
+        $ref: ../components/responses.yaml#/TooManyRequests
+      '502':
+        $ref: ../components/responses.yaml#/BadGateway
+      '503':
+        $ref: ../components/responses.yaml#/ServiceUnavailable
+    x-error-codes:
+    - BAD_REQUEST
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    - VALIDATION
+    - GENERATOR_NOT_CONNECTED
+    - GENERATOR_BALANCE
+    - SPEND_LIMIT
+    - PLAN_LIMIT
+    x-cli:
+      name: generate
+      positional:
+      - handle
+/api/admin/trails/{handle}/marketing-media/generations/{generationId}:
+  get:
+    operationId: getTrailMarketingGeneration
+    summary: Get a media generation
+    description: 'One generation, brought up to date with the generator first: this read is what notices that it finished and copies the file into the trail''s media. Poll it — every few seconds for an image, every half minute for a video — until `status` is `completed`, `failed`, `nsfw` or `canceled`.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Safe for the restricted ops key.
+
+
+      **Use case:** Wait for the video, then put its `media.url` on the post.'
+    tags:
+    - Marketing media
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    - $ref: ../components/parameters.yaml#/TrailHandle
+    - $ref: ../components/parameters.yaml#/MarketingGenerationId
+    responses:
+      '200':
+        description: The generation
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/TrailMarketingGeneration
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+    x-error-codes:
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    x-cli:
+      name: generation
+      positional:
+      - handle
+      - generationId
+/api/admin/marketing-generator:
+  get:
+    operationId: getMarketingGenerator
+    summary: Get the project's media generator
+    description: 'Whether the project has a media generator connected, the limits a person set on what generating may cost, and what today''s generations have used of them. Never the key.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Safe for the restricted ops key.
+
+
+      **Use case:** Before asking for a video, check a generator is connected and how much of today''s limit is left.'
+    tags:
+    - Marketing media
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    responses:
+      '200':
+        description: The generator
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/TrailMarketingGenerator
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+    x-error-codes:
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    x-cli:
+      name: generator
+  put:
+    operationId: connectMarketingGenerator
+    summary: Connect the project's media generator
+    description: 'Connect the project''s own Higgsfield API key, or change the limits on the one connected. A person''s, from the dashboard: it decides whose balance generating spends and how much, so no key, agent or connector may call it, and it is not exposed as a CLI command or an MCP tool. The key is checked with the generator before it is stored (`422` when it is refused) and is never returned.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Not open to the restricted ops key.
+
+
+      **Use case:** The founder pastes the key from console.higgsfield.ai and caps generating at $2 a piece and $10 a day.'
+    tags:
+    - Marketing media
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/trail-marketing.yaml#/ConnectMarketingGeneratorRequest
+          examples:
+            connect:
+              summary: Connect a key, with limits
+              value:
+                keyId: hf_key_id
+                keySecret: hf_key_secret
+                maxUsdPerGeneration: 2
+                maxUsdPerDay: 10
+            limits:
+              summary: Change what the connected generator may spend
+              value:
+                maxUsdPerGeneration: 2
+                maxUsdPerDay: 10
+    responses:
+      '200':
+        description: The generator, connected
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/TrailMarketingGenerator
+      '400':
+        $ref: ../components/responses.yaml#/BadRequest
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+      '422':
+        $ref: ../components/responses.yaml#/UnprocessableEntity
+      '502':
+        $ref: ../components/responses.yaml#/BadGateway
+    x-error-codes:
+    - BAD_REQUEST
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    - VALIDATION
+    x-cli:
+      name: connect-generator
+      hidden: true
+/api/admin/marketing-generator/archive:
+  post:
+    operationId: archiveMarketingGenerator
+    summary: Disconnect the project's media generator
+    description: 'Erase the connected key. Generating is refused from then on; a request already running at the generator can no longer be read and ends `failed`. Media already stored is untouched. A person''s, from the dashboard — not exposed as a CLI command or an MCP tool.
+
+
+      Served only while the `trail_marketing` flag is on for the project; otherwise `404`.
+
+
+      Not open to the restricted ops key.
+
+
+      **Use case:** The key was pasted into a chat by mistake; disconnect it here, then revoke it at the generator.'
+    tags:
+    - Marketing media
+    parameters:
+    - $ref: ../components/parameters.yaml#/ProjectId
+    responses:
+      '200':
+        description: The generator, disconnected
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/trail-marketing.yaml#/TrailMarketingGenerator
+      '401':
+        $ref: ../components/responses.yaml#/Unauthorized
+      '403':
+        $ref: ../components/responses.yaml#/Forbidden
+      '404':
+        $ref: ../components/responses.yaml#/NotFound
+      '409':
+        $ref: ../components/responses.yaml#/Conflict
+    x-error-codes:
+    - UNAUTHORIZED
+    - FORBIDDEN
+    - NOT_FOUND
+    - INVALID_TRANSITION
+    x-cli:
+      name: archive-generator
+      hidden: true
 /api/admin/marketing-lists:
   get:
     operationId: listMarketingLists
