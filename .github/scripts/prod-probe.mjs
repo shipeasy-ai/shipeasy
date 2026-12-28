@@ -1300,31 +1300,47 @@ async function probeLatency() {
     await evaluate({ anonymous_id: "lat-warm" }); // warm TLS + isolate
     await rtt();
   }
-  const times = [];
-  const bases = [];
-  for (let i = 0; i < N; i++) {
-    const t0 = performance.now();
-    await rtt();
-    const t1 = performance.now();
-    await evaluate({ anonymous_id: `lat:${i}` });
-    const t2 = performance.now();
-    bases.push(t1 - t0);
-    times.push(t2 - t1);
-  }
   const pct = (xs, p) => {
     const sorted = [...xs].sort((a, b) => a - b);
     return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
   };
-  const p50 = pct(times, 0.5), p95 = pct(times, 0.95), p99 = pct(times, 0.99);
-  const base50 = pct(bases, 0.5), base95 = pct(bases, 0.95);
-  const over50 = p50 - base50, over95 = p95 - base95;
+  const measure = async () => {
+    const times = [];
+    const bases = [];
+    for (let i = 0; i < N; i++) {
+      const t0 = performance.now();
+      await rtt();
+      const t1 = performance.now();
+      await evaluate({ anonymous_id: `lat:${i}` });
+      const t2 = performance.now();
+      bases.push(t1 - t0);
+      times.push(t2 - t1);
+    }
+    const p50 = pct(times, 0.5), p95 = pct(times, 0.95), p99 = pct(times, 0.99);
+    const base50 = pct(bases, 0.5), base95 = pct(bases, 0.95);
+    const m = { p50, p95, p99, base50, base95, over50: p50 - base50, over95: p95 - base95 };
+    console.log(`  end-to-end      p50=${p50.toFixed(1)}ms p95=${p95.toFixed(1)}ms p99=${p99.toFixed(1)}ms`);
+    console.log(`  /healthz (RTT)  p50=${base50.toFixed(1)}ms p95=${base95.toFixed(1)}ms`);
+    console.log(`  over RTT        p50=${m.over50.toFixed(1)}ms p95=${m.over95.toFixed(1)}ms (target p95<${MAX_MS}ms)`);
+    return m;
+  };
   console.log(`::group::Latency — /sdk/evaluate (${N} reqs, each paired with /healthz)`);
-  console.log(`  end-to-end      p50=${p50.toFixed(1)}ms p95=${p95.toFixed(1)}ms p99=${p99.toFixed(1)}ms`);
-  console.log(`  /healthz (RTT)  p50=${base50.toFixed(1)}ms p95=${base95.toFixed(1)}ms`);
-  console.log(`  over RTT        p50=${over50.toFixed(1)}ms p95=${over95.toFixed(1)}ms (target p95<${MAX_MS}ms)`);
-  if (over95 <= MAX_MS) ok(`latency: p95 ${over95.toFixed(1)}ms over round-trip ≤ ${MAX_MS}ms (end-to-end p95 ${p95.toFixed(1)}ms)`);
+  // The /healthz pairing removes the runner's baseline RTT but not a noisy
+  // stretch of route that hits the POST harder than the GET: a run on 12-28
+  // read p95 56ms over RTT while Workers Observability had the same requests
+  // at wall p50 1ms / p95 9ms (shipeasy #757). So a breach is re-measured once
+  // with a fresh sample, and the leg fails only when BOTH samples breach — a
+  // real server regression is slow every time, a bad minute of network is not.
+  let m = await measure();
+  if (m.over95 > MAX_MS) {
+    console.log(`  p95 ${m.over95.toFixed(1)}ms over RTT > ${MAX_MS}ms — re-measuring once with a fresh sample`);
+    const first = m;
+    m = await measure();
+    if (m.over95 > MAX_MS) m.first = first;
+  }
+  if (m.over95 <= MAX_MS) ok(`latency: p95 ${m.over95.toFixed(1)}ms over round-trip ≤ ${MAX_MS}ms (end-to-end p95 ${m.p95.toFixed(1)}ms)`);
   else {
-    annotate(`latency: /sdk/evaluate p95 ${over95.toFixed(1)}ms over the /healthz round-trip > ${MAX_MS}ms (end-to-end p95 ${p95.toFixed(1)}ms, RTT p95 ${base95.toFixed(1)}ms)`);
+    annotate(`latency: /sdk/evaluate p95 ${m.over95.toFixed(1)}ms over the /healthz round-trip > ${MAX_MS}ms on two samples (first ${m.first.over95.toFixed(1)}ms; end-to-end p95 ${m.p95.toFixed(1)}ms, RTT p95 ${m.base95.toFixed(1)}ms)`);
     failed++;
   }
   console.log("::endgroup::");
