@@ -2301,6 +2301,8 @@ An item linked to others (blocked by / blocking / duplicate of) carries its `gro
 
 A public bug or feature request filed with the reporter's SDK identity carries `context.reporter`: who filed it (their user attributes) and the feature flags, kill switches and experiment groups they had on when they filed it. Read it before you investigate. A bug that only some users hit is often caused by one of those. Reproduce with the same state (a flag whitelist or an experiment override) before you rule them out. It is a snapshot from filing time, so check the entity's current state too.
 
+A public report filed for one user or account carries `scope`. While `scope.flag` is `null`, nobody has decided whether the change is for them alone: if it reads as specific to them, ask with the `limit_to_scope` action before you build. Once `scope.flag` is set, build the whole change behind that flag's `key`.
+
 **Use cases**
 
 - **Inspect one item** before updating its status or linking a PR.
@@ -3759,7 +3761,10 @@ the last open question of a `resume` run, that agent is re-fired on the
 item with every answer. Picking a platform action option (`action` set)
 instead carries the action out right away — the asking run closes, its
 other open questions are withdrawn, and no agent is re-fired; an `other`
-sent with it is posted on the item as a comment. A person's action: never
+sent with it is posted on the item as a comment. The exception is
+`limit_to_scope`: its feature flag is created and tied to the item first
+(a failure there refuses the answer, and needs flag write access), then
+the answer is delivered like any other. A person's action: never
 allow-listed for restricted ops keys.
 
 **Use case:** Unblock an agent from the CLI instead of the dashboard.
@@ -3802,6 +3807,13 @@ platform's labels, and picking one settles the item without re-firing
 you: no run is spent on "close it" or "send it to QA". Offer them when an
 answer would end your work on the item; a question may be all actions
 (2+ of them, no options of your own). Items only, not trails.
+
+**For one customer only.** An item with a `scope` was filed for one user
+or account. When what it asks for reads as specific to them, offer
+`limit_to_scope` next to your own "for everyone" option before you build.
+Picking it creates (or reuses) that scope's feature flag, limits it to the
+scope and ties it to the item. The answer then comes back to you like any
+other: read `scope.flag` and build the whole change behind it.
 
 **Delivery.** `resume` re-fires your trigger-connector run on the item
 once every question it asked is answered, continuing the same run record

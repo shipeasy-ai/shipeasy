@@ -1279,6 +1279,8 @@ export const createOpsItem = <ThrowOnError extends boolean = false>(options: Opt
  *
  * Send a `dedupKey` to own that grain yourself — the same key from a monitor, a job, or a retried install re-triggers its open ticket: the ticket's fields are refreshed from the new payload and a "re-triggered" comment is appended (`200` with `deduped: true, updated: true`), so one recurring failure stays one ticket with its history intact.
  *
+ * Filing on behalf of one of your own users or accounts? Send `scope` — `{ "attr": "org_id", "value": "acme", "label": "Acme Inc" }`. The ticket shows who it is for, and when the change turns out to be specific to them, triage offers to build it for that scope only, behind a feature flag limited to it.
+ *
  * This endpoint is served by the Shipeasy **edge worker** (`api.shipeasy.ai`), not the admin API — see `servers` below.
  *
  * **Use case:** `shipeasy setup` fails on a customer's machine and self-reports the failure with the user's consent — `{ "title": "Setup failed at Feature installs", "stepsToReproduce": "…", "actualResult": "…" }`.
@@ -1299,6 +1301,8 @@ export const createPublicBug = <ThrowOnError extends boolean = false>(options: O
  * Files one feature request onto a project's queue, awaiting human approval. The feature-request counterpart to `POST /ops/bug`, with the same three gates: a `client` key carrying `tickets:public_create`, a project that has opted in, and a `pending_approval` state forced server-side.
  *
  * The project is the key's own project; there is no `X-Project-Id` to pass. Repeat submissions of the same title dedupe against the open ticket already tracking it, which returns `200` with `deduped: true` instead of filing again. A `dedupKey` works exactly as on `POST /ops/bug`: a repeat carrying the same key refreshes the open ticket and comments that it was re-triggered.
+ *
+ * Filing on behalf of one of your own users or accounts? Send `scope` — `{ "attr": "org_id", "value": "acme", "label": "Acme Inc" }`. The ticket shows who it is for, and when the change turns out to be specific to them, triage offers to build it for that scope only, behind a feature flag limited to it.
  *
  * This endpoint is served by the Shipeasy **edge worker** (`api.shipeasy.ai`), not the admin API — see `servers` below.
  *
@@ -1342,6 +1346,8 @@ export const deleteOpsItem = <ThrowOnError extends boolean = false>(options: Opt
  * An item linked to others (blocked by / blocking / duplicate of) carries its `group`: every connected item, and the `master` agent runs work through. Pass `include=linked` to inline the other members' content as `linkedItems`, so one call reads the whole group.
  *
  * A public bug or feature request filed with the reporter's SDK identity carries `context.reporter`: who filed it (their user attributes) and the feature flags, kill switches and experiment groups they had on when they filed it. Read it before you investigate. A bug that only some users hit is often caused by one of those. Reproduce with the same state (a flag whitelist or an experiment override) before you rule them out. It is a snapshot from filing time, so check the entity's current state too.
+ *
+ * A public report filed for one user or account carries `scope`. While `scope.flag` is `null`, nobody has decided whether the change is for them alone: if it reads as specific to them, ask with the `limit_to_scope` action before you build. Once `scope.flag` is set, build the whole change behind that flag's `key`.
  *
  * **Use cases**
  *
@@ -1613,6 +1619,13 @@ export const listOpsQuestions = <ThrowOnError extends boolean = false>(options: 
  * answer would end your work on the item; a question may be all actions
  * (2+ of them, no options of your own). Items only, not trails.
  *
+ * **For one customer only.** An item with a `scope` was filed for one user
+ * or account. When what it asks for reads as specific to them, offer
+ * `limit_to_scope` next to your own "for everyone" option before you build.
+ * Picking it creates (or reuses) that scope's feature flag, limits it to the
+ * scope and ties it to the item. The answer then comes back to you like any
+ * other: read `scope.flag` and build the whole change behind it.
+ *
  * **Delivery.** `resume` re-fires your trigger-connector run on the item
  * once every question it asked is answered, continuing the same run record
  * with the answers in the prompt — stop after asking. `poll` fires nothing;
@@ -1648,7 +1661,10 @@ export const askOpsQuestions = <ThrowOnError extends boolean = false>(options: O
  * item with every answer. Picking a platform action option (`action` set)
  * instead carries the action out right away — the asking run closes, its
  * other open questions are withdrawn, and no agent is re-fired; an `other`
- * sent with it is posted on the item as a comment. A person's action: never
+ * sent with it is posted on the item as a comment. The exception is
+ * `limit_to_scope`: its feature flag is created and tied to the item first
+ * (a failure there refuses the answer, and needs flag write access), then
+ * the answer is delivered like any other. A person's action: never
  * allow-listed for restricted ops keys.
  *
  * **Use case:** Unblock an agent from the CLI instead of the dashboard.

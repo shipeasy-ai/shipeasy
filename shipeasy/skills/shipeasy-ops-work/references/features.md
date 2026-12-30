@@ -7,6 +7,8 @@ feature-specific flow.
 
 1. Read `title`, `description`, `useCase`, `priority`, and
    `context.browser.pageUrl` (the page it was filed from) from the queue JSON.
+   `scope` set? It was filed for one customer: decide who gets it first —
+   SKILL.md "Ask, don't guess", *Only for one customer*.
 2. **Design before you build.** Locate the surface area (grep keywords +
    `context.browser.pageUrl`). In interactive runs, ask the user to choose among 2–4
    implementation shapes (file:line scope, behaviour delta, trade-off);

@@ -9,7 +9,9 @@ in SKILL.md §1b; this is the bug-specific flow.
    `stepsToReproduce`, `actualResult`, `expectedResult`, `priority`,
    `reporterEmail`. The auto-collected browser environment is
    `context.browser.{pageUrl,userAgent,viewport}`. Uploaded files are
-   `attachments[]`.
+   `attachments[]`. `scope`, when set, is the one customer it was filed for — a
+   defect in shared behaviour is still fixed for everyone; a fix only they want
+   is asked about first (SKILL.md "Ask, don't guess", *Only for one customer*).
 2. **Attachments carry the repro.** Each `attachments[]` entry has a
    `fetchUrl` — `GET` it with the same key you're already using (the download
    route is ops-key allow-listed, so it works from unattended runs too). Read

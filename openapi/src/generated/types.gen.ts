@@ -4305,7 +4305,25 @@ export type CreateOpsItemResponse = {
 };
 
 /**
- * Body for `POST /ops/bug`. The same bug fields as `CreateBugRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `dedupKey`.
+ * The one user or account of yours a report was filed for. Send it when the request may only make sense for them. It is shown on the ticket, and triage can then offer to build the change for that scope alone, behind a feature flag Shipeasy creates and limits to it. One flag per scope: every change limited to the same `attr` + `value` shares it.
+ */
+export type PublicTicketScope = {
+    /**
+     * The SDK user attribute that identifies the scope — the same name your app sends when it evaluates flags. `user_id` (the default) scopes to one person; an account attribute such as `org_id` or `company_id` scopes to everyone in that account.
+     */
+    attr?: string;
+    /**
+     * That attribute's value for this scope, e.g. `acme`. Send a numeric id as a string — the flag matches it whether your app passes it as a string or as a number.
+     */
+    value: string;
+    /**
+     * What to call the scope on the ticket and in questions, e.g. `Acme Inc`. Defaults to `value`.
+     */
+    label?: string | null;
+};
+
+/**
+ * Body for `POST /ops/bug`. The same bug fields as `CreateBugRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `user`, `scope` and `dedupKey`.
  */
 export type CreatePublicBugRequest = {
     /**
@@ -4371,6 +4389,10 @@ export type CreatePublicBugRequest = {
      */
     user?: PublicReporterUser | null;
     /**
+     * The one user or account of yours this bug is for, e.g. `{ "attr": "org_id", "value": "acme", "label": "Acme Inc" }`. Shown on the ticket. If the change turns out to be specific to them, triage offers to build it for that scope only, behind a flag limited to it. Reports without a `dedupKey` dedupe per scope, so two customers asking for the same thing file two tickets. A `dedupKey` repeat never changes the ticket's scope; one that arrives from another scope is noted in the "re-triggered" comment. Omit it (or send `null`) when the fix is for everyone.
+     */
+    scope?: PublicTicketScope | null;
+    /**
      * Caller-chosen dedupe identity for this report, stored on the ticket. A repeat submission carrying the same key does NOT file a second ticket: the open ticket already holding that key is refreshed from this payload (title and the report fields overwritten, a "re-triggered" comment appended) and returned with `deduped: true` and `updated: true`. Triage state a human owns — status, priority, assignee, tags — is left untouched, and a `resolved`/`wont_fix` ticket no longer holds the key, so a failure that comes back after being closed files a fresh ticket. Omit it to fall back to the derived (title + `context.step`) dedupe, whose repeats return the existing ticket unchanged.
      */
     dedupKey?: string;
@@ -4403,7 +4425,7 @@ export type CreatePublicTicketResponse = {
 };
 
 /**
- * Body for `POST /ops/feature-request`. The same feature-request fields as `CreateFeatureRequestRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `dedupKey`.
+ * Body for `POST /ops/feature-request`. The same feature-request fields as `CreateFeatureRequestRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `user`, `scope` and `dedupKey`.
  */
 export type CreatePublicFeatureRequestRequest = {
     /**
@@ -4461,6 +4483,10 @@ export type CreatePublicFeatureRequestRequest = {
      */
     user?: PublicReporterUser | null;
     /**
+     * The one user or account of yours this request is for, e.g. `{ "attr": "org_id", "value": "acme", "label": "Acme Inc" }`. Shown on the ticket. If the change turns out to be specific to them, triage offers to build it for that scope only, behind a flag limited to it. Reports without a `dedupKey` dedupe per scope, so two customers asking for the same thing file two tickets. A `dedupKey` repeat never changes the ticket's scope; one that arrives from another scope is noted in the "re-triggered" comment. Omit it (or send `null`) when the feature is for everyone.
+     */
+    scope?: PublicTicketScope | null;
+    /**
      * Caller-chosen dedupe identity for this request, stored on the ticket. Behaves exactly as on `POST /ops/bug`: a repeat carrying the same key refreshes the open ticket already holding it (fields overwritten, a "re-triggered" comment appended) and returns `deduped: true` with `updated: true`, instead of filing a second one.
      */
     dedupKey?: string;
@@ -4468,6 +4494,50 @@ export type CreatePublicFeatureRequestRequest = {
      * Where this request's completion notification lands.
      */
     notify?: NotificationTarget | null;
+};
+
+/**
+ * The feature flag that keeps an item's change on for its scope alone.
+ */
+export type OpsScopeFlag = {
+    /**
+     * The flag's id.
+     */
+    id: string;
+    /**
+     * The flag's admin name (`customers.org_id__acme`) — the handle the admin API, CLI and MCP address it by.
+     */
+    name: string;
+    /**
+     * The flag's SDK key (`customers/org_id__acme`) — what code passes to `getFlag`.
+     */
+    key: string;
+    /**
+     * Whether the flag is on. Off, what is behind it is off for the scope too.
+     */
+    enabled: boolean;
+};
+
+/**
+ * The one user or account a public bug or feature request was filed for, as the filer named it (`scope` on `POST /ops/bug` and `POST /ops/feature-request`), and the flag limiting the change to it once someone decided that. The scope is the filer's claim, not a verified identity.
+ */
+export type OpsItemScope = {
+    /**
+     * The SDK user attribute that identifies the scope, e.g. `org_id`.
+     */
+    attr: string;
+    /**
+     * That attribute's value for this scope.
+     */
+    value: string;
+    /**
+     * What the filer calls the scope, or `null`.
+     */
+    label: string | null;
+    /**
+     * Set once a person limited this item to its scope (the `limit_to_scope` answer) — build the whole change behind this flag. `null` while the change is for everyone, or not decided.
+     */
+    flag: OpsScopeFlag | null;
 };
 
 /**
@@ -4892,6 +4962,10 @@ export type GetOpsItemResponse = {
      * Type-specific capture context. For `bug`/`feature_request` it carries `browser` (the auto-collected page URL / user-agent / viewport). For auto-filed tickets it carries the hydrated `error`, `alert`, or `measurePlan` block. `null` only for legacy rows with nothing captured.
      */
     context: OpsItemContext | null;
+    /**
+     * The one user or account a public report was filed for, and the flag limiting the change to it — or `null` when the report named none.
+     */
+    scope?: OpsItemScope | null;
     /**
      * Files attached to the report — screenshots, recordings, logs. Populated for `bug`/`feature_request`; always an empty array for auto-filed `error`/`alert`/`measure_plan` tickets. Fetch each via its `fetchUrl` with the same admin/ops key (the download route is ops-key allow-listed).
      */
@@ -5552,9 +5626,9 @@ export type UpdateOpsInvestigationRequest = {
 export type OpsQuestionStatus = 'open' | 'completed' | 'cancelled';
 
 /**
- * A platform action answer — a ready-made answer the platform supplies and carries out itself when a person picks it, with no further agent run. `resolve` ("Close as resolved") and `wont_fix` ("Close as won't fix") close the item; `send_to_qa` ("Send to QA") moves it to `ready_for_qa`; `block` ("Mark blocked") moves it to `blocked`; `backlog` ("Move to backlog") shelves it; `return_to_queue` ("Back to the queue") reopens it with no agent owner; `take_over` ("I'll take it") hands it to the person who answered, `in_progress`. Picking one closes the asking run and withdraws that run's other open questions — the decision is made. A free-text `other` sent with it is posted on the item as a comment (notes for QA, why it is blocked, …).
+ * A platform action answer — a ready-made answer the platform supplies and carries out itself when a person picks it. All but `limit_to_scope` end the work, with no further agent run. `resolve` ("Close as resolved") and `wont_fix` ("Close as won't fix") close the item; `send_to_qa` ("Send to QA") moves it to `ready_for_qa`; `block` ("Mark blocked") moves it to `blocked`; `backlog` ("Move to backlog") shelves it; `return_to_queue` ("Back to the queue") reopens it with no agent owner; `take_over` ("I'll take it") hands it to the person who answered, `in_progress`. Picking one closes the asking run and withdraws that run's other open questions — the decision is made. A free-text `other` sent with it is posted on the item as a comment (notes for QA, why it is blocked, …). `limit_to_scope` ("Only for Acme Inc") is for an item filed for one user or account (its `scope`): picking it creates that scope's feature flag — or reuses the one it already has — limited to the scope, ties it to the item as `scope.flag`, and then hands the answer back like an ordinary one, so the agent builds the change behind a flag that already exists. Offering it on an item with no `scope`, or one already limited, is a 422.
  */
-export type OpsQuestionAction = 'resolve' | 'wont_fix' | 'send_to_qa' | 'block' | 'backlog' | 'return_to_queue' | 'take_over';
+export type OpsQuestionAction = 'resolve' | 'wont_fix' | 'send_to_qa' | 'block' | 'backlog' | 'return_to_queue' | 'take_over' | 'limit_to_scope';
 
 /**
  * A person's answer to a question.
@@ -5700,7 +5774,7 @@ export type AskOpsQuestionInput = {
      */
     options: Array<OpsQuestionOption>;
     /**
-     * Platform action answers to offer after your own options, e.g. `[resolve, send_to_qa]`. The platform labels them and carries them out itself when picked — no agent run follows. Offer one when a likely answer ends your work on the item (close it, send it to QA, hand it to a person). Items only, not trails.
+     * Platform action answers to offer after your own options, e.g. `[resolve, send_to_qa]`. The platform labels them and carries them out itself when picked — no agent run follows. Offer one when a likely answer ends your work on the item (close it, send it to QA, hand it to a person). `limit_to_scope` is the exception — offer it when an item with a `scope` asks for something specific to that customer; the answer comes back to you with the flag to build behind. Items only, not trails.
      */
     actions?: Array<OpsQuestionAction>;
     /**

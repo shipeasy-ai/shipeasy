@@ -2283,7 +2283,16 @@ export const zCreateOpsItemResponse = z.object({
 });
 
 /**
- * Body for `POST /ops/bug`. The same bug fields as `CreateBugRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `dedupKey`.
+ * The one user or account of yours a report was filed for. Send it when the request may only make sense for them. It is shown on the ticket, and triage can then offer to build the change for that scope alone, behind a feature flag Shipeasy creates and limits to it. One flag per scope: every change limited to the same `attr` + `value` shares it.
+ */
+export const zPublicTicketScope = z.object({
+    attr: z.string().min(1).max(100).regex(/^[A-Za-z_$][A-Za-z0-9_.$-]*$/).optional().default('user_id'),
+    value: z.string().min(1).max(200),
+    label: z.string().max(80).nullish()
+});
+
+/**
+ * Body for `POST /ops/bug`. The same bug fields as `CreateBugRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `user`, `scope` and `dedupKey`.
  */
 export const zCreatePublicBugRequest = z.object({
     title: z.string().min(1).max(200).regex(/^\S(.*\S)?$/),
@@ -2301,6 +2310,7 @@ export const zCreatePublicBugRequest = z.object({
     viewport: z.string().max(40).nullish(),
     context: z.record(z.string(), z.unknown()).nullish(),
     user: zPublicReporterUser.nullish(),
+    scope: zPublicTicketScope.nullish(),
     dedupKey: z.string().max(200).optional(),
     notify: zNotificationTarget.nullish()
 });
@@ -2316,7 +2326,7 @@ export const zCreatePublicTicketResponse = z.object({
 });
 
 /**
- * Body for `POST /ops/feature-request`. The same feature-request fields as `CreateFeatureRequestRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `dedupKey`.
+ * Body for `POST /ops/feature-request`. The same feature-request fields as `CreateFeatureRequestRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `user`, `scope` and `dedupKey`.
  */
 export const zCreatePublicFeatureRequestRequest = z.object({
     title: z.string().min(1).max(200).regex(/^\S(.*\S)?$/),
@@ -2332,8 +2342,29 @@ export const zCreatePublicFeatureRequestRequest = z.object({
     userAgent: z.string().max(500).nullish(),
     context: z.record(z.string(), z.unknown()).nullish(),
     user: zPublicReporterUser.nullish(),
+    scope: zPublicTicketScope.nullish(),
     dedupKey: z.string().max(200).optional(),
     notify: zNotificationTarget.nullish()
+});
+
+/**
+ * The feature flag that keeps an item's change on for its scope alone.
+ */
+export const zOpsScopeFlag = z.object({
+    id: z.string(),
+    name: z.string(),
+    key: z.string(),
+    enabled: z.boolean()
+});
+
+/**
+ * The one user or account a public bug or feature request was filed for, as the filer named it (`scope` on `POST /ops/bug` and `POST /ops/feature-request`), and the flag limiting the change to it once someone decided that. The scope is the filer's claim, not a verified identity.
+ */
+export const zOpsItemScope = z.object({
+    attr: z.string(),
+    value: z.string(),
+    label: z.string().nullable(),
+    flag: zOpsScopeFlag.nullable()
 });
 
 /**
@@ -2588,6 +2619,7 @@ export const zGetOpsItemResponse = z.object({
     description: z.string().optional(),
     useCase: z.string().optional(),
     context: zOpsItemContext.nullable(),
+    scope: zOpsItemScope.nullish(),
     attachments: z.array(zOpsItemAttachment),
     related: zOpsItemRelated,
     blockedBy: z.array(zOpsItemRef).optional(),
@@ -2920,7 +2952,7 @@ export const zOpsQuestionStatus = z.enum([
 ]);
 
 /**
- * A platform action answer — a ready-made answer the platform supplies and carries out itself when a person picks it, with no further agent run. `resolve` ("Close as resolved") and `wont_fix` ("Close as won't fix") close the item; `send_to_qa` ("Send to QA") moves it to `ready_for_qa`; `block` ("Mark blocked") moves it to `blocked`; `backlog` ("Move to backlog") shelves it; `return_to_queue` ("Back to the queue") reopens it with no agent owner; `take_over` ("I'll take it") hands it to the person who answered, `in_progress`. Picking one closes the asking run and withdraws that run's other open questions — the decision is made. A free-text `other` sent with it is posted on the item as a comment (notes for QA, why it is blocked, …).
+ * A platform action answer — a ready-made answer the platform supplies and carries out itself when a person picks it. All but `limit_to_scope` end the work, with no further agent run. `resolve` ("Close as resolved") and `wont_fix` ("Close as won't fix") close the item; `send_to_qa` ("Send to QA") moves it to `ready_for_qa`; `block` ("Mark blocked") moves it to `blocked`; `backlog` ("Move to backlog") shelves it; `return_to_queue` ("Back to the queue") reopens it with no agent owner; `take_over` ("I'll take it") hands it to the person who answered, `in_progress`. Picking one closes the asking run and withdraws that run's other open questions — the decision is made. A free-text `other` sent with it is posted on the item as a comment (notes for QA, why it is blocked, …). `limit_to_scope` ("Only for Acme Inc") is for an item filed for one user or account (its `scope`): picking it creates that scope's feature flag — or reuses the one it already has — limited to the scope, ties it to the item as `scope.flag`, and then hands the answer back like an ordinary one, so the agent builds the change behind a flag that already exists. Offering it on an item with no `scope`, or one already limited, is a 422.
  */
 export const zOpsQuestionAction = z.enum([
     'resolve',
@@ -2929,7 +2961,8 @@ export const zOpsQuestionAction = z.enum([
     'block',
     'backlog',
     'return_to_queue',
-    'take_over'
+    'take_over',
+    'limit_to_scope'
 ]);
 
 /**

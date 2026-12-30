@@ -5903,6 +5903,8 @@ paths:
 
         Send a `dedupKey` to own that grain yourself — the same key from a monitor, a job, or a retried install re-triggers its open ticket: the ticket's fields are refreshed from the new payload and a "re-triggered" comment is appended (`200` with `deduped: true, updated: true`), so one recurring failure stays one ticket with its history intact.
 
+        Filing on behalf of one of your own users or accounts? Send `scope` — `{ "attr": "org_id", "value": "acme", "label": "Acme Inc" }`. The ticket shows who it is for, and when the change turns out to be specific to them, triage offers to build it for that scope only, behind a feature flag limited to it.
+
         This endpoint is served by the Shipeasy **edge worker** (`api.shipeasy.ai`), not the admin API — see `servers` below.
 
         **Use case:** `shipeasy setup` fails on a customer's machine and self-reports the failure with the user's consent — `{ "title": "Setup failed at Feature installs", "stepsToReproduce": "…", "actualResult": "…" }`.
@@ -5937,6 +5939,15 @@ paths:
                   priority: high
                   reporterEmail: alice@acme.dev
                   pageUrl: https://acme.dev/cart
+              scoped:
+                summary: For one of your customers
+                description: The ticket names the account it was filed for, so triage can offer to fix it for that account alone.
+                value:
+                  title: Totals round to whole euros on Acme's invoices
+                  scope:
+                    attr: org_id
+                    value: acme
+                    label: Acme Inc
       responses:
         '200':
           description: An open ticket already tracks this report; nothing was filed
@@ -5984,6 +5995,8 @@ paths:
 
         The project is the key's own project; there is no `X-Project-Id` to pass. Repeat submissions of the same title dedupe against the open ticket already tracking it, which returns `200` with `deduped: true` instead of filing again. A `dedupKey` works exactly as on `POST /ops/bug`: a repeat carrying the same key refreshes the open ticket and comments that it was re-triggered.
 
+        Filing on behalf of one of your own users or accounts? Send `scope` — `{ "attr": "org_id", "value": "acme", "label": "Acme Inc" }`. The ticket shows who it is for, and when the change turns out to be specific to them, triage offers to build it for that scope only, behind a feature flag limited to it.
+
         This endpoint is served by the Shipeasy **edge worker** (`api.shipeasy.ai`), not the admin API — see `servers` below.
 
         **Use case:** An in-product "request a feature" form posts what the user asked for — `{ "title": "Dark mode", "useCase": "Reduce eye strain at night" }`.
@@ -6015,6 +6028,16 @@ paths:
                   useCase: Reduce eye strain for users working at night.
                   priority: nice_to_have
                   reporterEmail: alice@acme.dev
+              scoped:
+                summary: For one of your customers
+                description: The ticket names the account it was filed for, so triage can offer to build it for that account alone.
+                value:
+                  title: Our own PO number on every invoice
+                  useCase: Acme's finance team rejects invoices without it.
+                  scope:
+                    attr: org_id
+                    value: acme
+                    label: Acme Inc
       responses:
         '200':
           description: An open ticket already tracks this report; nothing was filed
@@ -6070,6 +6093,8 @@ paths:
         An item linked to others (blocked by / blocking / duplicate of) carries its `group`: every connected item, and the `master` agent runs work through. Pass `include=linked` to inline the other members' content as `linkedItems`, so one call reads the whole group.
 
         A public bug or feature request filed with the reporter's SDK identity carries `context.reporter`: who filed it (their user attributes) and the feature flags, kill switches and experiment groups they had on when they filed it. Read it before you investigate. A bug that only some users hit is often caused by one of those. Reproduce with the same state (a flag whitelist or an experiment override) before you rule them out. It is a snapshot from filing time, so check the entity's current state too.
+
+        A public report filed for one user or account carries `scope`. While `scope.flag` is `null`, nobody has decided whether the change is for them alone: if it reads as specific to them, ask with the `limit_to_scope` action before you build. Once `scope.flag` is set, build the whole change behind that flag's `key`.
 
         **Use cases**
 
@@ -6891,6 +6916,13 @@ paths:
         answer would end your work on the item; a question may be all actions
         (2+ of them, no options of your own). Items only, not trails.
 
+        **For one customer only.** An item with a `scope` was filed for one user
+        or account. When what it asks for reads as specific to them, offer
+        `limit_to_scope` next to your own "for everyone" option before you build.
+        Picking it creates (or reuses) that scope's feature flag, limits it to the
+        scope and ties it to the item. The answer then comes back to you like any
+        other: read `scope.flag` and build the whole change behind it.
+
         **Delivery.** `resume` re-fires your trigger-connector run on the item
         once every question it asked is answered, continuing the same run record
         with the answers in the prompt — stop after asking. `poll` fires nothing;
@@ -6948,6 +6980,18 @@ paths:
                       actions:
                         - resolve
                         - send_to_qa
+              scope:
+                summary: Offer to build it for the one customer who asked
+                value:
+                  runId: 0d3f4c8e-7a51-4c2e-9b1f-1e2d3c4b5a69
+                  questions:
+                    - header: Who gets it
+                      question: This asks for Acme's own invoice layout — who should get the change?
+                      options:
+                        - label: Everyone
+                          description: Ships to every customer; the new layout replaces the current one
+                      actions:
+                        - limit_to_scope
       responses:
         '200':
           description: The created questions, in the order asked
@@ -6987,7 +7031,10 @@ paths:
         item with every answer. Picking a platform action option (`action` set)
         instead carries the action out right away — the asking run closes, its
         other open questions are withdrawn, and no agent is re-fired; an `other`
-        sent with it is posted on the item as a comment. A person's action: never
+        sent with it is posted on the item as a comment. The exception is
+        `limit_to_scope`: its feature flag is created and tied to the item first
+        (a failure there refuses the answer, and needs flag write access), then
+        the answer is delivered like any other. A person's action: never
         allow-listed for restricted ops keys.
 
         **Use case:** Unblock an agent from the CLI instead of the dashboard.
@@ -23124,6 +23171,35 @@ components:
         - id
       additionalProperties: false
       description: Response for `POST /api/admin/ops`.
+    PublicTicketScope:
+      type: object
+      properties:
+        attr:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^[A-Za-z_$][A-Za-z0-9_.$-]*$
+          default: user_id
+          description: The SDK user attribute that identifies the scope — the same name your app sends when it evaluates flags. `user_id` (the default) scopes to one person; an account attribute such as `org_id` or `company_id` scopes to everyone in that account.
+        value:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: That attribute's value for this scope, e.g. `acme`. Send a numeric id as a string — the flag matches it whether your app passes it as a string or as a number.
+        label:
+          anyOf:
+            - type: string
+              maxLength: 80
+            - type: 'null'
+          description: What to call the scope on the ticket and in questions, e.g. `Acme Inc`. Defaults to `value`.
+      required:
+        - value
+      additionalProperties: false
+      description: 'The one user or account of yours a report was filed for. Send it when the request may only make sense for them. It is shown on the ticket, and triage can then offer to build the change for that scope alone, behind a feature flag Shipeasy creates and limits to it. One flag per scope: every change limited to the same `attr` + `value` shares it.'
+      example:
+        attr: org_id
+        value: acme
+        label: Acme Inc
     CreatePublicBugRequest:
       type: object
       properties:
@@ -23211,6 +23287,11 @@ components:
             - $ref: '#/components/schemas/PublicReporterUser'
             - type: 'null'
           description: The reporter's SDK identity — the same user attribute object your app passes to the Shipeasy SDK to evaluate flags (`user_id`, `anonymous_id`, `email`, plus any targeting attributes). When present, Shipeasy evaluates every feature flag, kill switch and running experiment for this user at filing time and stores the result on the ticket as `context.reporter`, so triage (and any agent working the ticket) sees exactly which features the reporter had on. The browser and React Native devtools attach the identified user automatically. Omit it (or send `null`) to file without a feature snapshot.
+        scope:
+          anyOf:
+            - $ref: '#/components/schemas/PublicTicketScope'
+            - type: 'null'
+          description: 'The one user or account of yours this bug is for, e.g. `{ "attr": "org_id", "value": "acme", "label": "Acme Inc" }`. Shown on the ticket. If the change turns out to be specific to them, triage offers to build it for that scope only, behind a flag limited to it. Reports without a `dedupKey` dedupe per scope, so two customers asking for the same thing file two tickets. A `dedupKey` repeat never changes the ticket''s scope; one that arrives from another scope is noted in the "re-triggered" comment. Omit it (or send `null`) when the fix is for everyone.'
         dedupKey:
           type: string
           maxLength: 200
@@ -23223,7 +23304,7 @@ components:
       required:
         - title
       additionalProperties: false
-      description: Body for `POST /ops/bug`. The same bug fields as `CreateBugRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `dedupKey`.
+      description: Body for `POST /ops/bug`. The same bug fields as `CreateBugRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `user`, `scope` and `dedupKey`.
     CreatePublicTicketResponse:
       type: object
       properties:
@@ -23319,6 +23400,11 @@ components:
             - $ref: '#/components/schemas/PublicReporterUser'
             - type: 'null'
           description: The reporter's SDK identity — the same user attribute object your app passes to the Shipeasy SDK to evaluate flags (`user_id`, `anonymous_id`, `email`, plus any targeting attributes). When present, Shipeasy evaluates every feature flag, kill switch and running experiment for this user at filing time and stores the result on the ticket as `context.reporter`, so triage (and any agent working the ticket) sees exactly which features the reporter had on. The browser and React Native devtools attach the identified user automatically. Omit it (or send `null`) to file without a feature snapshot.
+        scope:
+          anyOf:
+            - $ref: '#/components/schemas/PublicTicketScope'
+            - type: 'null'
+          description: 'The one user or account of yours this request is for, e.g. `{ "attr": "org_id", "value": "acme", "label": "Acme Inc" }`. Shown on the ticket. If the change turns out to be specific to them, triage offers to build it for that scope only, behind a flag limited to it. Reports without a `dedupKey` dedupe per scope, so two customers asking for the same thing file two tickets. A `dedupKey` repeat never changes the ticket''s scope; one that arrives from another scope is noted in the "re-triggered" comment. Omit it (or send `null`) when the feature is for everyone.'
         dedupKey:
           type: string
           maxLength: 200
@@ -23331,7 +23417,55 @@ components:
       required:
         - title
       additionalProperties: false
-      description: Body for `POST /ops/feature-request`. The same feature-request fields as `CreateFeatureRequestRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `dedupKey`.
+      description: Body for `POST /ops/feature-request`. The same feature-request fields as `CreateFeatureRequestRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `user`, `scope` and `dedupKey`.
+    OpsScopeFlag:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The flag's id.
+        name:
+          type: string
+          description: The flag's admin name (`customers.org_id__acme`) — the handle the admin API, CLI and MCP address it by.
+        key:
+          type: string
+          description: The flag's SDK key (`customers/org_id__acme`) — what code passes to `getFlag`.
+        enabled:
+          type: boolean
+          description: Whether the flag is on. Off, what is behind it is off for the scope too.
+      required:
+        - id
+        - name
+        - key
+        - enabled
+      additionalProperties: false
+      description: The feature flag that keeps an item's change on for its scope alone.
+    OpsItemScope:
+      type: object
+      properties:
+        attr:
+          type: string
+          description: The SDK user attribute that identifies the scope, e.g. `org_id`.
+        value:
+          type: string
+          description: That attribute's value for this scope.
+        label:
+          anyOf:
+            - type: string
+            - type: 'null'
+          description: What the filer calls the scope, or `null`.
+        flag:
+          anyOf:
+            - $ref: '#/components/schemas/OpsScopeFlag'
+            - type: 'null'
+          description: Set once a person limited this item to its scope (the `limit_to_scope` answer) — build the whole change behind this flag. `null` while the change is for everyone, or not decided.
+      required:
+        - attr
+        - value
+        - label
+        - flag
+      additionalProperties: false
+      description: The one user or account a public bug or feature request was filed for, as the filer named it (`scope` on `POST /ops/bug` and `POST /ops/feature-request`), and the flag limiting the change to it once someone decided that. The scope is the filer's claim, not a verified identity.
     OpsItemAttachment:
       type: object
       properties:
@@ -23878,6 +24012,11 @@ components:
             - $ref: '#/components/schemas/OpsItemContext'
             - type: 'null'
           description: Type-specific capture context. For `bug`/`feature_request` it carries `browser` (the auto-collected page URL / user-agent / viewport). For auto-filed tickets it carries the hydrated `error`, `alert`, or `measurePlan` block. `null` only for legacy rows with nothing captured.
+        scope:
+          anyOf:
+            - $ref: '#/components/schemas/OpsItemScope'
+            - type: 'null'
+          description: The one user or account a public report was filed for, and the flag limiting the change to it — or `null` when the report named none.
         attachments:
           type: array
           items:
@@ -24719,7 +24858,8 @@ components:
         - backlog
         - return_to_queue
         - take_over
-      description: A platform action answer — a ready-made answer the platform supplies and carries out itself when a person picks it, with no further agent run. `resolve` ("Close as resolved") and `wont_fix` ("Close as won't fix") close the item; `send_to_qa` ("Send to QA") moves it to `ready_for_qa`; `block` ("Mark blocked") moves it to `blocked`; `backlog` ("Move to backlog") shelves it; `return_to_queue` ("Back to the queue") reopens it with no agent owner; `take_over` ("I'll take it") hands it to the person who answered, `in_progress`. Picking one closes the asking run and withdraws that run's other open questions — the decision is made. A free-text `other` sent with it is posted on the item as a comment (notes for QA, why it is blocked, …).
+        - limit_to_scope
+      description: 'A platform action answer — a ready-made answer the platform supplies and carries out itself when a person picks it. All but `limit_to_scope` end the work, with no further agent run. `resolve` ("Close as resolved") and `wont_fix` ("Close as won''t fix") close the item; `send_to_qa` ("Send to QA") moves it to `ready_for_qa`; `block` ("Mark blocked") moves it to `blocked`; `backlog` ("Move to backlog") shelves it; `return_to_queue` ("Back to the queue") reopens it with no agent owner; `take_over` ("I''ll take it") hands it to the person who answered, `in_progress`. Picking one closes the asking run and withdraws that run''s other open questions — the decision is made. A free-text `other` sent with it is posted on the item as a comment (notes for QA, why it is blocked, …). `limit_to_scope` ("Only for Acme Inc") is for an item filed for one user or account (its `scope`): picking it creates that scope''s feature flag — or reuses the one it already has — limited to the scope, ties it to the item as `scope.flag`, and then hands the answer back like an ordinary one, so the agent builds the change behind a flag that already exists. Offering it on an item with no `scope`, or one already limited, is a 422.'
     OpsQuestionAnswer:
       type: object
       properties:
@@ -24919,7 +25059,7 @@ components:
           uniqueItems: true
           items:
             $ref: '#/components/schemas/OpsQuestionAction'
-          description: Platform action answers to offer after your own options, e.g. `[resolve, send_to_qa]`. The platform labels them and carries them out itself when picked — no agent run follows. Offer one when a likely answer ends your work on the item (close it, send it to QA, hand it to a person). Items only, not trails.
+          description: Platform action answers to offer after your own options, e.g. `[resolve, send_to_qa]`. The platform labels them and carries them out itself when picked — no agent run follows. Offer one when a likely answer ends your work on the item (close it, send it to QA, hand it to a person). `limit_to_scope` is the exception — offer it when an item with a `scope` asks for something specific to that customer; the answer comes back to you with the flag to build behind. Items only, not trails.
         multiSelect:
           type: boolean
           default: false
